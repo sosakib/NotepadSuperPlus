@@ -16,12 +16,12 @@ jobs:
       - run: cargo build --release -p notepad-super-plus
       - shell: pwsh
         run: |
-          foreach ($v in "on","on,empty","on,nobackdrop","on,nodither","on,novsync","on,nowaitable","on,dontwait","on,latency1","on,flags0","on,empty,novsync","on") {
+          foreach ($v in "on","on,pauses","on,empty","on,nobackdrop","on,nodither","on,flags0","on,nowaitable","on,nowaitable,flags0","on,nowaitable,flags0,pauses","on,nowaitable,nodither,flags0","on,dontwait,flags0","on,novsync,flags0","on") {
             $env:NSP_PROBE = $v
             $env:NSP_PROBE_OUT = "$env:RUNNER_TEMP\probe.txt"
             $env:NSP_DATA_DIR = "$env:RUNNER_TEMP\probe-data"
             Remove-Item $env:NSP_PROBE_OUT -ErrorAction SilentlyContinue
             $p = Start-Process target\release\notepad-super-plus.exe -ArgumentList "--new-window","README.md" -PassThru
             if (-not $p.WaitForExit(30000)) { Stop-Process $p -Force }
-            "{0,-20} {1}; processor time {2:n0} ms" -f $v, (Get-Content $env:NSP_PROBE_OUT -ErrorAction SilentlyContinue), $p.TotalProcessorTime.TotalMilliseconds
+            "{0,-32} {1}; processor time {2:n0} ms" -f $v, (Get-Content $env:NSP_PROBE_OUT -ErrorAction SilentlyContinue), $p.TotalProcessorTime.TotalMilliseconds
           }

@@ -1882,13 +1882,16 @@ impl eframe::App for NspApp {
             let mut seen = SEEN.lock().unwrap();
             seen.push((Instant::now(), frame.info().cpu_usage.unwrap_or(0.0)));
             self.ctx.request_repaint();
-            if seen.len() == 26 {
-                let gap = (seen[25].0 - seen[5].0).as_secs_f32() * 50.0;
-                let cpu = seen[6..].iter().map(|s| s.1).sum::<f32>() * 50.0;
-                let text = format!(
-                    "each frame {gap:.1} ms, of it {cpu:.1} ms outside of the graphics layer"
-                );
-                std::fs::write(std::env::var_os("NSP_PROBE_OUT").unwrap(), text).unwrap();
+            // Pauses, the way a person types.
+            if crate::probe("pauses") && seen.len() > 10 {
+                std::thread::sleep(std::time::Duration::from_millis(60));
+            }
+            if seen.len() == 41 {
+                let gaps: Vec<_> = seen
+                    .windows(2)
+                    .map(|w| (w[1].0 - w[0].0).as_millis().to_string())
+                    .collect();
+                std::fs::write(std::env::var_os("NSP_PROBE_OUT").unwrap(), gaps.join(" ")).unwrap();
                 std::process::exit(0);
             }
             if crate::probe("empty") {
