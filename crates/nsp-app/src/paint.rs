@@ -18,7 +18,7 @@ fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
 
 /// Paints the light behind the whole window.
 pub fn backdrop(p: &Painter, rect: Rect, t: &Theme) {
-    if !t.glass {
+    if !t.glass || crate::probe("nobackdrop") {
         p.rect_filled(rect, 0.0, color(t.bg_app));
         return;
     }

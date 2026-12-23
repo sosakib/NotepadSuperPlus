@@ -31,6 +31,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
+/// TEMPORARY: compares ways to draw on Windows.
+pub fn probe(what: &str) -> bool {
+    std::env::var("NSP_PROBE").is_ok_and(|v| v.split(',').any(|v| v == what))
+}
+
 const ID: &str = "app.notepadsuperplus";
 const HELP: &str = "\
 Usage: notepad-super-plus [--new-window] [FILE or FOLDER]...
@@ -121,6 +126,8 @@ fn main() -> ExitCode {
         persistence_path: Some(place),
         #[cfg(any(windows, target_os = "macos"))]
         wgpu_options: graphics(),
+        #[cfg(windows)]
+        dithering: !probe("nodither"),
         ..Default::default()
     };
     let opts = Options {
@@ -168,7 +175,25 @@ fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         ..describe(adapter)
     });
+    let mut surface = eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT;
+    if probe("flags0") {
+        setup.instance_descriptor.flags = wgpu::InstanceFlags::empty();
+    }
+    let dx = &mut setup.instance_descriptor.backend_options.dx12;
+    if probe("nowaitable") {
+        dx.latency_waitable_object = wgpu::Dx12UseFrameLatencyWaitableObject::None;
+    }
+    if probe("dontwait") {
+        dx.latency_waitable_object = wgpu::Dx12UseFrameLatencyWaitableObject::DontWait;
+    }
+    if probe("novsync") {
+        surface.present_mode = wgpu::PresentMode::AutoNoVsync;
+    }
+    if probe("latency1") {
+        surface.desired_maximum_frame_latency = Some(1);
+    }
     WgpuConfiguration {
+        surface,
         wgpu_setup: setup.into(),
         ..Default::default()
     }

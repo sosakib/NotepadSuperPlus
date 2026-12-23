@@ -1876,6 +1876,25 @@ impl eframe::App for NspApp {
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        if crate::probe("on") {
+            use std::sync::Mutex;
+            static SEEN: Mutex<Vec<(Instant, f32)>> = Mutex::new(Vec::new());
+            let mut seen = SEEN.lock().unwrap();
+            seen.push((Instant::now(), frame.info().cpu_usage.unwrap_or(0.0)));
+            self.ctx.request_repaint();
+            if seen.len() == 26 {
+                let gap = (seen[25].0 - seen[5].0).as_secs_f32() * 50.0;
+                let cpu = seen[6..].iter().map(|s| s.1).sum::<f32>() * 50.0;
+                let text = format!(
+                    "each frame {gap:.1} ms, of it {cpu:.1} ms outside of the graphics layer"
+                );
+                std::fs::write(std::env::var_os("NSP_PROBE_OUT").unwrap(), text).unwrap();
+                std::process::exit(0);
+            }
+            if crate::probe("empty") {
+                return;
+            }
+        }
         self.draw(ui, frame);
         self.note_startup();
         self.fit_small_screen();

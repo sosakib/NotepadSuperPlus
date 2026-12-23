@@ -1,0 +1,27 @@
+name: Probe (temporary)
+on: push
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: windows
+          shared-key: probe
+      - run: cargo build --release -p notepad-super-plus
+      - shell: pwsh
+        run: |
+          foreach ($v in "on","on,empty","on,nobackdrop","on,nodither","on,novsync","on,nowaitable","on,dontwait","on,latency1","on,flags0","on,empty,novsync","on") {
+            $env:NSP_PROBE = $v
+            $env:NSP_PROBE_OUT = "$env:RUNNER_TEMP\probe.txt"
+            $env:NSP_DATA_DIR = "$env:RUNNER_TEMP\probe-data"
+            Remove-Item $env:NSP_PROBE_OUT -ErrorAction SilentlyContinue
+            $p = Start-Process target\release\notepad-super-plus.exe -ArgumentList "--new-window","README.md" -PassThru
+            if (-not $p.WaitForExit(30000)) { Stop-Process $p -Force }
+            "{0,-20} {1}; processor time {2:n0} ms" -f $v, (Get-Content $env:NSP_PROBE_OUT -ErrorAction SilentlyContinue), $p.TotalProcessorTime.TotalMilliseconds
+          }
