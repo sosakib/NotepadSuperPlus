@@ -27,6 +27,7 @@ use app::{NAME, NspApp, Options};
 use eframe::egui;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Instant;
 
 const ID: &str = "app.notepadsuperplus";
 const HELP: &str = "\
@@ -47,6 +48,7 @@ fn data_dir() -> Option<PathBuf> {
 }
 
 fn main() -> ExitCode {
+    let start = Instant::now();
     let filter = tracing_subscriber::EnvFilter::try_from_env("NSP_LOG")
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn"));
     tracing_subscriber::fmt()
@@ -117,6 +119,7 @@ fn main() -> ExitCode {
         data_dir,
         paths,
         listener,
+        bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
         Ok(Box::new(NspApp::new(&cc.egui_ctx, opts)))

@@ -42,6 +42,7 @@ impl App {
             data_dir,
             paths,
             listener,
+            bench: None,
         };
         let h = Harness::builder()
             .with_size(vec2(1180.0, 760.0))
@@ -457,6 +458,23 @@ fn the_mouse_places_the_caret_and_selects() {
 }
 
 #[test]
+fn the_preview_follows_the_caret() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "long.md", &"Some words.\n\n".repeat(400));
+    a.cmd(Key::Num3);
+    a.until("the preview is ready", |a| {
+        a.docs[a.active].rendered.is_some()
+    });
+    a.steps(5);
+    assert!(a.h.state().docs[0].preview.top_line() < 1.0);
+    a.cmd(Key::End);
+    a.steps(5);
+    let d = &a.h.state().docs[0];
+    assert!(d.view.top_line() > 700.0);
+    assert!(d.preview.top_line() > 700.0, "{}", d.preview.top_line());
+}
+
+#[test]
 fn every_theme_and_size_draws() {
     let (_t, dir) = home();
     let text = "# Title\n\n- [x] one\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```rust\nfn main() {}\n```\n\n> [!NOTE]\n> hi\n";
@@ -483,4 +501,57 @@ fn every_theme_and_size_draws() {
     a.cmd(Key::W);
     a.steps(3);
     assert!(a.h.state().docs.is_empty(), "and the start page draws too");
+}
+
+/// Not a test of correctness: `cargo test --release -- --ignored --nocapture` prints how
+/// long things take with a file far bigger than anyone writes.
+#[test]
+#[ignore = "a measurement, only useful in a release build"]
+fn how_quick_is_a_large_file() {
+    let (_t, dir) = home();
+    let line = "2026-01-01 12:00:00 INFO worker 7 finished a job in 12 ms, 3 are waiting\n";
+    let text = line.repeat(100_000_000 / line.len());
+    let start = Instant::now();
+    let mut a = App::with_file(&dir, "big.log", &text);
+    println!("write and open 100 MB:  {:?}", start.elapsed());
+    a.h.state_mut().docs[0]
+        .buf
+        .select_one(nsp_core::buffer::Selection::caret(50_000_000));
+    a.steps(30);
+    let mut worst = Duration::ZERO;
+    let start = Instant::now();
+    for _ in 0..200 {
+        let one = Instant::now();
+        a.h.event(Event::Text("x".into()));
+        a.h.step();
+        worst = worst.max(one.elapsed());
+    }
+    println!(
+        "a key in the middle:    {:?}, worst {worst:?}",
+        start.elapsed() / 200
+    );
+    let start = Instant::now();
+    a.cmd(Key::S);
+    a.until("it is saved", |a| !a.docs[0].is_dirty());
+    println!("save 100 MB:            {:?}", start.elapsed());
+
+    let md =
+        "# Title\n\nSome *text* with `code` and a [link](x.md).\n\n- one\n- two\n\n".repeat(20_000);
+    let start = Instant::now();
+    let mut b = App::with_file(&dir, "big.md", &md);
+    b.cmd(Key::Num3);
+    b.until("the preview is ready", |a| {
+        a.docs[a.active].rendered.is_some()
+    });
+    println!(
+        "open and preview {} MB: {:?}",
+        md.len() / 1_000_000,
+        start.elapsed()
+    );
+    let start = Instant::now();
+    for _ in 0..100 {
+        b.h.event(Event::Text("x".into()));
+        b.h.step();
+    }
+    println!("a key with the preview: {:?}", start.elapsed() / 100);
 }

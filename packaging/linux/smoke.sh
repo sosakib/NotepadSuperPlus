@@ -34,5 +34,8 @@ for package in dist/*.AppImage; do
 done
 
 $sudo apt-get remove -y -q notepad-super-plus
-! command -v notepad-super-plus
+if [ -e /usr/bin/notepad-super-plus ]; then
+    echo "it is still there"
+    exit 1
+fi
 echo "The Linux package works."

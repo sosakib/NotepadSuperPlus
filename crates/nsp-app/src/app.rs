@@ -225,6 +225,8 @@ pub struct Options {
     /// Files and at most one folder to open.
     pub paths: Vec<PathBuf>,
     pub listener: Option<interprocess::local_socket::Listener>,
+    /// When the program started, and the file to write the startup time to.
+    pub bench: Option<(Instant, PathBuf)>,
 }
 
 pub struct NspApp {
@@ -271,6 +273,7 @@ pub struct NspApp {
     font_loaded: String,
     /// Restoring is over, so the session may be written.
     settled: bool,
+    bench: Option<(Instant, PathBuf)>,
 }
 
 /// The picture in the title bar and on the start page.
@@ -391,6 +394,7 @@ impl NspApp {
             config,
             data_dir,
             settled: false,
+            bench: opts.bench,
             bus,
         };
         app.restore(session, opts.paths, first);
@@ -1796,6 +1800,7 @@ impl eframe::App for NspApp {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.draw(ui, frame);
+        self.note_startup();
     }
 
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
@@ -1818,6 +1823,22 @@ impl eframe::App for NspApp {
 }
 
 impl NspApp {
+    /// With files to open, the app is ready when their text is on the screen. The frame
+    /// after that one is the first moment at which this is certain.
+    fn note_startup(&mut self) {
+        if !self.settled || self.bench.is_none() {
+            return;
+        }
+        if self.ctx.cumulative_frame_nr() < 2 {
+            self.ctx.request_repaint();
+        } else if let Some((start, out)) = self.bench.take()
+            && let Err(e) =
+                std::fs::write(&out, format!("{:.1}", start.elapsed().as_secs_f64() * 1e3))
+        {
+            tracing::warn!("couldn't write the startup time: {e}");
+        }
+    }
+
     /// Writes everything that is still waiting. The last thing the app does.
     pub fn finish(&mut self) {
         if let Err(e) = self.config.save(&self.data_dir) {

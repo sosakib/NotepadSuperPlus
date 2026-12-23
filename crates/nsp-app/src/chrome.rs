@@ -731,7 +731,7 @@ impl NspApp {
             ui.horizontal(|ui| {
                 ui.add_space(27.0);
                 let id = Id::unique("replace text");
-                let r = widgets::field(ui, t, id, &mut self.finder.with, "Replace with", w - 268.0);
+                let r = widgets::field(ui, t, id, &mut self.finder.with, "Replace with", w - 290.0);
                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.replace(false);
                     r.request_focus();
@@ -739,8 +739,8 @@ impl NspApp {
                 ui.add_space(4.0);
                 let b = |c, name| Row::new(name).icon(c);
                 for (all, c, name, w) in [
-                    (false, icons::REPLACE, "Replace", 92.0),
-                    (true, icons::REPLACE_ALL, "All", 66.0),
+                    (false, icons::REPLACE, "Replace", 106.0),
+                    (true, icons::REPLACE_ALL, "All", 74.0),
                 ] {
                     let hit = ui
                         .allocate_ui(vec2(w, 30.0), |ui| {

@@ -191,7 +191,12 @@ fn appimage(job: &Job, machine: &str) -> Res<()> {
     )?;
     link(&icon, &dir.join(".DirIcon"))?;
     let out = job.dist.join(format!("{EXE}-{VERSION}-{machine}.AppImage"));
-    run(Path::new(&tool), &[&"--no-appstream", &dir, &out])
+    // Without this the tool downloads whatever the newest runtime is.
+    let runtime = std::env::var_os("APPIMAGE_RUNTIME").ok_or("APPIMAGE_RUNTIME is not set")?;
+    run(
+        Path::new(&tool),
+        &[&"--no-appstream", &"--runtime-file", &runtime, &dir, &out],
+    )
 }
 
 pub fn package(job: &Job) -> Res<()> {

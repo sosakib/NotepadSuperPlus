@@ -1193,6 +1193,7 @@ impl EditorView {
             scrolled: false,
             refused: false,
         };
+        let before = (self.top, self.offset);
         self.pointer(ui, buf, look, text, gutter, &mut out);
         self.keyboard(ui, id, buf, look, &mut out);
         self.sync(buf);
@@ -1214,6 +1215,8 @@ impl EditorView {
                 ui.ctx().request_repaint();
             }
         }
+        // Following the caret counts as scrolling, so the preview follows as well.
+        out.scrolled |= (self.top, self.offset) != before;
         self.clamp();
         self.scrollbars(ui, id, rect, text, look, &mut out);
         self.paint(ui, id, buf, look, marks, rect, text, gutter, &out.response);

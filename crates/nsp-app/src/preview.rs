@@ -1256,7 +1256,9 @@ fn job(cx: &Cx<'_>, content: &[Inline], weight: f32, width: f32) -> (LayoutJob, 
                 let mut f = text_format(font, fg, false, s.italic);
                 let w = if s.bold { 700.0 } else { weight };
                 f.coords = egui::epaint::text::VariationCoords::new([("wght", w)]);
-                f.line_height = Some(lh);
+                // Shorter than the row, or there would be no room to move up or down.
+                let shifted = s.raised || s.lowered;
+                f.line_height = Some(if shifted { (lh * 0.72).round() } else { lh });
                 f.valign = if s.raised {
                     Align::TOP
                 } else if s.lowered {
@@ -1415,7 +1417,10 @@ fn link_rects(g: &Galley, chars: &Range<usize>) -> Vec<Rect> {
         let to = chars.end.min(at + n);
         if from < to {
             let a = row.glyphs[from - at].pos.x;
-            let b = row.glyphs[to - at - 1].max_x();
+            // The space at which a row breaks belongs to the row, but not to the link.
+            let shown = &row.glyphs[from - at..to - at];
+            let last = shown.iter().rfind(|g| g.chr != ' ').unwrap_or(&shown[0]);
+            let b = last.max_x();
             let r = row.rect();
             out.push(Rect::from_x_y_ranges(
                 row.pos.x + a..=row.pos.x + b,
