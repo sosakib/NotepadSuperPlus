@@ -213,7 +213,12 @@ fn fs_main_gamma_framebuffer(in: VertexOutput) -> @location(0) vec4<f32> {
 // 3.5 ms without. An unused branch is enough to make it slow, hence an entry point of its own.
 @fragment
 fn fs_main_gamma_framebuffer_no_sampler(in: VertexOutput) -> @location(0) vec4<f32> {
-    var out_color_gamma = in.color * load_texture(in);
+    var out_color_gamma = in.color;
+    // Plain shapes all point at the white texel in the corner, `epaint::WHITE_UV`. The pixels of
+    // a picture lie half a texel inside, so they never do.
+    if any(in.tex_coord != vec2<f32>(0.0)) {
+        out_color_gamma *= load_texture(in);
+    }
     if r_locals.dithering == 1 {
         let out_color_gamma_rgb = dither_interleaved(out_color_gamma.rgb, 256.0, in.position);
         out_color_gamma = vec4<f32>(out_color_gamma_rgb, out_color_gamma.a);
