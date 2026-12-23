@@ -1,5 +1,8 @@
 # 10 — Testing Strategy
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [09_Performance_Strategy.md](09_Performance_Strategy.md) · [12_Implementation_Phases.md](12_Implementation_Phases.md) · [18_Release_Checklist.md](18_Release_Checklist.md)
 
 ---

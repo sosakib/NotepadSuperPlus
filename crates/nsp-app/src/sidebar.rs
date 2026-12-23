@@ -940,10 +940,20 @@ impl NspApp {
                             false,
                         );
                         lit.background = color(t.accent).gamma_multiply(0.32);
-                        job.append(&m.preview[..a], 0.0, plain.clone());
+                        let room = r.right() - x - nx - 14.0;
+                        // Where the match would be cut off, the line starts shortly before it.
+                        let fits = (room / 6.6) as usize;
+                        let from = if m.preview[..b].chars().count() > fits {
+                            job.append("…", 0.0, plain.clone());
+                            let mut near = m.preview[..a].char_indices().rev();
+                            near.nth(9).map_or(0, |(i, _)| i)
+                        } else {
+                            0
+                        };
+                        job.append(&m.preview[from..a], 0.0, plain.clone());
                         job.append(&m.preview[a..b], 0.0, lit);
                         job.append(&m.preview[b..], 0.0, plain);
-                        widgets::one_line(&mut job, r.right() - x - nx - 14.0);
+                        widgets::one_line(&mut job, room);
                         line_at(p, x + nx + 8.0, y, p.layout_job(job));
                         if resp.clicked() {
                             go = Some((file.path.clone(), m.line, m.column));

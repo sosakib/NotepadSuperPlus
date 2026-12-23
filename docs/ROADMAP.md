@@ -1,5 +1,7 @@
 # Notepad Super Plus — Master Execution Roadmap
 
+> **This was the plan for version 1.** Version 2 works differently: [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Strategy:** Windows-first to a production-ready v1.0, then a separate macOS migration milestone.
 **Architectural rule:** no Windows-only hacks — cross-platform design, Windows-only *implementation target*. Every abstraction that touches the OS is written so macOS/Linux slot in later with minimal effort.
 

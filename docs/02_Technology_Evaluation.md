@@ -1,5 +1,8 @@
 # 02 — Technology Evaluation
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [00_Project_Vision.md](00_Project_Vision.md) · [03_System_Architecture.md](03_System_Architecture.md) · [09_Performance_Strategy.md](09_Performance_Strategy.md)
 
 This document records the framework decision for Notepad Super Plus and the reasoning behind it. It is written as an Architecture Decision Record at the end (§6) so the choice is auditable and revisitable.

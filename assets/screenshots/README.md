@@ -1,25 +1,17 @@
-# `assets/screenshots/`
+# Pictures of the app
 
-Product screenshots used by the root [README](../../README.md).
+Used by the [README](../../README.md). All show version 2 at 1180 by 760 points and twice the
+resolution, with the same small project open.
 
-| File | Surface | Theme |
+| File | Shows | Theme |
 |---|---|---|
-| `split-view.png` | Split mode — source and preview, scroll-synced | Solarized Light |
-| `editor.png` | Source editor, explorer, recent files | Solarized Light |
-| `preview.png` | Rendered Markdown preview | Solarized Light |
-| `themes.png` | Preferences → Appearance, theme picker | Apple Dark |
-| `about.png` | Preferences → About | Apple Dark |
+| `split-view.webp` | Text and preview side by side | Miami Sunset |
+| `welcome.webp` | The start page | Miami Sunset |
+| `preview.webp` | The preview alone | Aurora |
+| `light.webp` | Text and preview | Daybreak |
+| `code.webp` | Python | Ocean Glass |
+| `search.webp` | Search in a folder | Emerald Mist |
+| `themes.webp` | The theme menu | Ultraviolet |
+| `palette.webp` | The command palette | Rose Quartz |
 
-All captured at 1920×1152 on a 100 % scale display.
-
-## Replacing or adding one
-
-- Match the existing size so the README grid stays aligned.
-- Open a real document with real prose — not lorem ipsum, not an empty buffer.
-- No personal file paths in the title bar, explorer or recent-files list.
-- Prefer PNG. These are already well compressed; do not re-encode as JPEG, the text will smear.
-
-> Several of these show the app previewing its own README, where the shields.io badges render as
-> broken-image icons. That is correct behaviour rather than a bug: the preview blocks remote
-> resources under a strict CSP, which is the same reason the app makes no network calls at all.
-> If you reshoot, a document without remote images will look cleaner.
+For new ones: the same size, a real document with real prose, and no personal paths or names.

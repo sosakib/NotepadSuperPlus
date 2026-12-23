@@ -1,5 +1,8 @@
 # 21 — Windows Integration, File Types, and Icons
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [03_System_Architecture.md](03_System_Architecture.md) · [05_Component_Design.md](05_Component_Design.md) · [08_Security_Model.md](08_Security_Model.md) · [reports/V15_AUDIT.md](reports/V15_AUDIT.md)
 
 How the app integrates with Windows, how it decides what a file *is*, and how file icons

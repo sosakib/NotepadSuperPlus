@@ -1,5 +1,8 @@
 # 20 — Master Project Plan
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **The index and single source of truth for sequencing.** Read this first; every other document is one hop away.
 
 ---

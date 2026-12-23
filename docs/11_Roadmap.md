@@ -1,5 +1,7 @@
 # 11 — Roadmap
 
+> **This was the plan for version 1.** Version 2 works differently: [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [12_Implementation_Phases.md](12_Implementation_Phases.md) · [19_Future_Features.md](19_Future_Features.md) · [17_Plugin_System_Proposal.md](17_Plugin_System_Proposal.md)
 
 Semantic versioning ([14] §6). Milestones map 1:1 to GitHub Milestones. Dates are targets, scope is the commitment — scope slips before quality does.

@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the packages for every system on a version tag and prepares a draft release for a
-# person to look at. The packages are not signed yet, see docs/18_Release_Checklist.md.
+# person to look at. The packages are not signed yet, see docs/GITHUB_RELEASE.md.
 
 on:
   push:

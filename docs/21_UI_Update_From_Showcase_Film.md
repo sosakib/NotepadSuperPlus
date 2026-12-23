@@ -1,5 +1,8 @@
 # 21 — UI/UX update spec from the showcase film
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Source:** `Downloads/NotepadSuperPlus-Film/NotepadSuperPlus_Showcase_1080p5994.mp4` (45 s, 1920×1080, 59.94 fps), cross-checked frame by frame against its source `film.html`.
 **Compared against:** `main` @ `111a979` (v1.0.1). `feature/v1.5` is **not merged**. Its commit `d53df63 feat(window): integrate the title bar into the app` overlaps §2, so merge or read it first.
 **Written:** 2026-10-13

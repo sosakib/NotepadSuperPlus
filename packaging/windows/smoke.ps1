@@ -10,6 +10,39 @@ function Check($what, $ok) {
     Write-Host "ok: $what"
 }
 
+# From the start of the program until it can be used, and what it needs once it is idle.
+# Both versions say when they are ready by writing the file named in NSP_BENCH_OUT.
+function Measure-App($name, $exe) {
+    $marker = Join-Path ([IO.Path]::GetTempPath()) "nsp-ready.txt"
+    $env:NSP_BENCH_OUT = $marker
+    $times = foreach ($i in 1..8) {
+        Remove-Item $marker -ErrorAction SilentlyContinue
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $p = Start-Process $exe -PassThru
+        while (-not (Test-Path $marker) -and $clock.ElapsedMilliseconds -lt 30000) { Start-Sleep -Milliseconds 2 }
+        $clock.ElapsedMilliseconds
+        if ($i -eq 8) {
+            Start-Sleep 4
+            # Version 1 runs its page in processes of the web view.
+            $all = Get-CimInstance Win32_Process
+            $ids = @($p.Id)
+            do { $n = $ids.Count; $ids = @($all | Where-Object { $_.ProcessId -in $ids -or $_.ParentProcessId -in $ids } | ForEach-Object ProcessId) } while ($ids.Count -gt $n)
+            $script:memory = (Get-Process -Id $ids | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
+            $script:processes = $ids.Count
+        }
+        Stop-Process $p -Force
+        $p.WaitForExit()
+        Start-Sleep -Milliseconds 500
+    }
+    $env:NSP_BENCH_OUT = $null
+    # The first start fills the caches of the system.
+    $sorted = $times | Select-Object -Skip 1 | Sort-Object
+    $size = (Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+    $line = "{0}: ready in {1} ms (of {2}), {3:n0} MB of memory in {4} processes, {5:n1} MB installed" -f $name, $sorted[3], ($times -join " "), $memory, $processes, $size
+    Write-Host $line
+    Add-Content (Join-Path $out "windows-measured.txt") $line
+}
+
 # People come from version 1, so start there: the published installer of 1.0.1.
 $old = Join-Path ([IO.Path]::GetTempPath()) "nsp-1.0.1-setup.exe"
 $url = "https://github.com/sosakib/NotepadSuperPlus/releases/download/v1.0.1/Notepad.Super.Plus_1.0.1_x64-setup.exe"
@@ -22,6 +55,8 @@ Check "version 1 is installed" ((Get-ItemProperty $entry).DisplayVersion -eq "1.
 $oldDir = (Get-ItemProperty $entry).InstallLocation.Trim('"')
 $oldFiles = Get-ChildItem $oldDir -Recurse -File | ForEach-Object FullName
 Write-Host "version 1 was in ${oldDir}:" $oldFiles
+$oldExe = $oldFiles | Where-Object { $_ -like "*.exe" -and $_ -notlike "*uninstall*" } | Select-Object -First 1
+Measure-App "Version 1.0.1" $oldExe
 
 $setup = Get-Item "dist/*-setup.exe"
 $p = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
@@ -90,10 +125,13 @@ Check "it closes" ($app.WaitForExit(15000))
 Check "it closed well" ($app.ExitCode -eq 0)
 Check "the second file arrived" (Select-String -Quiet "README.md" (Join-Path $data "session.json"))
 
+Remove-Item (Join-Path $data "session.json")
+Measure-App "This version" $exe
+
 Start-Process (Join-Path $dir "uninstall.exe") -ArgumentList "/S" -Wait
 foreach ($i in 1..50) { if (-not (Test-Path $dir)) { break }; Start-Sleep -Milliseconds 200 }
 Check "the program is gone" (-not (Test-Path $dir))
 Check "the types are gone" (-not (Get-ChildItem $classes | Where-Object { $_.PSChildName -like "NotepadSuperPlus.*" }))
 Check "the menu entries are gone" (-not (Test-Path "$classes\SystemFileAssociations\.json\shell\NotepadSuperPlus"))
-Check "settings stay" (Test-Path (Join-Path $data "session.json"))
+Check "settings stay" (Test-Path (Join-Path $data "window.ron"))
 Write-Host "The Windows package works."

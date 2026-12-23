@@ -292,6 +292,17 @@ fn logo(ctx: &Context) -> Option<egui::TextureHandle> {
     Some(ctx.load_texture("logo", img, opts))
 }
 
+/// A path for reading, with `~` for the home folder where people write it like that.
+fn short(path: &Path) -> String {
+    if !cfg!(windows)
+        && let Some(home) = dirs::home_dir()
+        && let Ok(rest) = path.strip_prefix(&home)
+    {
+        return format!("~/{}", rest.display());
+    }
+    path.display().to_string()
+}
+
 impl NspApp {
     pub fn new(ctx: &Context, opts: Options) -> Self {
         let (tx, rx) = channel();
@@ -541,7 +552,7 @@ impl NspApp {
                         let doc = Doc::opened(self.fresh_id(), file);
                         if !o.quiet {
                             self.remember(&path);
-                            self.status = format!("Opened {}", path.display());
+                            self.status = format!("Opened {}", short(&path));
                         }
                         self.insert(doc, o.quiet)
                     });
@@ -746,7 +757,7 @@ impl NspApp {
                     d.view.forget_highlighting(&d.buf);
                 }
                 let (dirty, close) = (d.is_dirty(), d.close_after_save);
-                self.status = format!("Saved {}", s.path.display());
+                self.status = format!("Saved {}", short(&s.path));
                 self.remember(&s.path);
                 if again && dirty {
                     self.save(id);
@@ -1345,7 +1356,7 @@ impl NspApp {
                 Msg::Picked(p, paths) => self.picked(p, paths),
                 Msg::FileOp(Ok(op)) => self.file_op_done(op),
                 Msg::FileOp(Err(e)) => self.fail(&e),
-                Msg::Exported(Ok(p)) => self.status = format!("Exported {}", p.display()),
+                Msg::Exported(Ok(p)) => self.status = format!("Exported {}", short(&p)),
                 Msg::Exported(Err(e)) => self.fail(&e),
                 Msg::Arrived(paths) => {
                     self.open_any(paths);

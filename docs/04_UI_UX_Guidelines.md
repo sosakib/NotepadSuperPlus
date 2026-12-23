@@ -1,5 +1,8 @@
 # 04 — UI / UX Guidelines
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [05_Component_Design.md](05_Component_Design.md) · [01_Product_Requirements.md](01_Product_Requirements.md) §10 · design assets in `/design`
 
 ---

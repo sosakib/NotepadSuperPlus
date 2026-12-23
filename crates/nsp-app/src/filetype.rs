@@ -98,7 +98,7 @@ pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
     let ink = readable(b);
     let size = 11.5 * u;
     let mut g = p.layout_job(style::rich(text.as_str(), size, 800.0, ink));
-    let room = label.width() - 1.5 * u;
+    let room = label.width() - 3.6 * u;
     if g.size().x > room {
         g = p.layout_job(style::rich(
             text.as_str(),
