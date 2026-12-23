@@ -1894,6 +1894,41 @@ impl eframe::App for NspApp {
                 std::fs::write(std::env::var_os("NSP_PROBE_OUT").unwrap(), gaps.join(" ")).unwrap();
                 std::process::exit(0);
             }
+            let area = self.ctx.content_rect();
+            let p = ui.painter().clone();
+            let grey = |i: usize| egui::Color32::from_black_alpha((i % 7) as u8 * 3 + 1);
+            if crate::probe("fills") {
+                for i in 0..10 {
+                    p.rect_filled(area, 0.0, grey(i));
+                }
+                return;
+            }
+            if crate::probe("triangles") {
+                let mut m = egui::Mesh::default();
+                for i in 0..10_000 {
+                    let at = egui::pos2((i % 125) as f32 * 8.0, (i / 125) as f32 * 8.0);
+                    m.add_colored_rect(Rect::from_min_size(at, egui::vec2(6.0, 6.0)), grey(i));
+                }
+                p.add(egui::Shape::mesh(m));
+                return;
+            }
+            if crate::probe("draws") {
+                for i in 0..100 {
+                    let at = egui::pos2((i % 10) as f32 * 60.0, (i / 10) as f32 * 60.0);
+                    let r = Rect::from_min_size(at, egui::vec2(50.0, 50.0));
+                    p.with_clip_rect(r).rect_filled(r, 0.0, grey(i));
+                }
+                return;
+            }
+            if crate::probe("text") {
+                let line = "The quick brown fox jumps over the lazy dog, again. ".repeat(2);
+                for i in 0..35 {
+                    let at = egui::pos2(10.0, 10.0 + 20.0 * i as f32);
+                    let font = egui::FontId::monospace(13.0);
+                    p.text(at, egui::Align2::LEFT_TOP, &line, font, egui::Color32::RED);
+                }
+                return;
+            }
             if crate::probe("empty") {
                 return;
             }
@@ -1903,26 +1938,19 @@ impl eframe::App for NspApp {
             let shapes = self
                 .ctx
                 .graphics(|g| g.clone().drain(&[], &Default::default()));
-            let whole = self.ctx.content_rect().area();
-            let mut big = Vec::new();
-            for s in shapes {
-                let kind = format!("{:?}", s.shape)
-                    .chars()
-                    .take(90)
-                    .collect::<String>();
-                let r = s.shape.visual_bounding_rect().intersect(s.clip_rect);
-                let part = if r.is_positive() {
-                    r.area() / whole
-                } else {
-                    0.0
-                };
-                big.push((part, kind));
+            let jobs = self.ctx.tessellate(shapes, self.ctx.pixels_per_point());
+            let mut sizes = Vec::new();
+            for j in &jobs {
+                if let egui::epaint::Primitive::Mesh(m) = &j.primitive {
+                    sizes.push(m.indices.len() / 3);
+                }
             }
-            big.sort_by(|a, b| b.0.total_cmp(&a.0));
-            eprintln!("LAYERS {:.2}", big.iter().map(|b| b.0).sum::<f32>());
-            for (p, k) in big.iter().take(25) {
-                eprintln!("LAYER {p:.3} {k}");
-            }
+            eprintln!(
+                "LAYERS {} draws, {} triangles",
+                jobs.len(),
+                sizes.iter().sum::<usize>()
+            );
+            eprintln!("LAYERS {sizes:?}");
         }
         self.note_startup();
         self.fit_small_screen();
