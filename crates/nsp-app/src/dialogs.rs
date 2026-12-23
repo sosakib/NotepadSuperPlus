@@ -18,7 +18,7 @@ use nsp_core::fsops;
 use nsp_core::fuzzy::fuzzy_match;
 use nsp_core::text_codec::TextEncoding;
 use nsp_core::theme::{SYSTEM, THEMES, Theme};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub struct Palette {
@@ -68,7 +68,9 @@ impl NspApp {
         if keep && self.dialog.is_none() {
             self.dialog = Some(d);
         } else if self.dialog.is_none() {
-            self.focus_editor = true;
+            // A command from the palette may have sent the keyboard elsewhere.
+            self.focus_editor =
+                !self.finder.focus && !(self.side.visible && self.side.search.focus);
         }
     }
 
@@ -747,14 +749,14 @@ impl NspApp {
         false
     }
 
-    fn trash_dialog(&mut self, ctx: &egui::Context, path: &PathBuf) -> bool {
+    fn trash_dialog(&mut self, ctx: &egui::Context, path: &Path) -> bool {
         let title = format!("Move {} to the trash?", file_name(path));
         let body = "You can bring it back from the trash of your system.";
         let b = [("Move to trash", Kind::Danger), ("Cancel", Kind::Ghost)];
         match self.ask(ctx, icons::TRASH_2, &title, body, &b) {
             None => return true,
             Some(0) => {
-                let p = path.clone();
+                let p = path.to_owned();
                 self.file_op(move || fsops::trash(&p).map(|()| FileOp::Trashed(p)));
             }
             Some(_) => {}

@@ -255,6 +255,9 @@ struct Clicks {
     count: u32,
 }
 
+/// The revision and caret a search for brackets was for, and the pair it found.
+type BracketCache = (u64, usize, Option<(usize, usize)>);
+
 pub struct EditorView {
     heights: Heights,
     spans: Vec<Option<LineSpans>>,
@@ -281,7 +284,7 @@ pub struct EditorView {
     blink_from: f64,
     /// Set by Escape, so the Tab key can leave the editor once.
     tab_leaves: bool,
-    brackets: Option<(u64, usize, Option<(usize, usize)>)>,
+    brackets: Option<BracketCache>,
     visible: Range<usize>,
 }
 

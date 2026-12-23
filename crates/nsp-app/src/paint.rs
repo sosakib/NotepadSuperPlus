@@ -238,6 +238,10 @@ pub fn icon_job(c: char, size: f32) -> LayoutJob {
     LayoutJob::simple_singleline(c.to_string(), style::icon_font(size), Color32::WHITE)
 }
 
+/// Paints an icon. A space leaves its place empty.
 pub fn icon(p: &Painter, at: Pos2, c: char, size: f32, col: Color32) {
+    if c == ' ' {
+        return;
+    }
     p.text(at, Align2::CENTER_CENTER, c, style::icon_font(size), col);
 }

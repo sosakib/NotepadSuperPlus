@@ -515,10 +515,10 @@ impl Preview {
                 self.panel(ui, cx, [tint, tint], |s, ui, cx| {
                     let mut job = style::rich(title.as_str(), 14.0, 650.0, tint);
                     let mut mark = LayoutJob::single_section(
-                        format!("{icon}  "),
+                        icon.to_string(),
                         TextFormat::simple(style::icon_font(15.0), tint),
                     );
-                    mark.append(&job.text, 0.0, job.sections.remove(0).format);
+                    mark.append(&job.text, 9.0, job.sections.remove(0).format);
                     ui.add(Label::new(mark).selectable(false));
                     ui.add_space(6.0);
                     s.nodes(ui, cx, body, 10.0);

@@ -39,6 +39,7 @@ use std::time::{Duration, Instant};
 pub const NAME: &str = "Notepad Super Plus";
 const RENDER_DELAY: Duration = Duration::from_millis(90);
 const CONFIG_DELAY: Duration = Duration::from_millis(400);
+const SESSION_DELAY: Duration = Duration::from_millis(600);
 const DRAFT_DELAY: Duration = Duration::from_secs(2);
 const TOAST: Duration = Duration::from_secs(6);
 /// Above this, searching the text moves off the interface thread.
@@ -534,7 +535,7 @@ impl NspApp {
                         d.view.reveal_caret(true);
                     }
                     if let Some((key, draft)) = o.draft {
-                        if draft.text != d.buf.rope().to_string() {
+                        if *d.buf.rope() != draft.text {
                             d.buf.replace_all(&draft.text);
                             self.status = "Restored unsaved changes from last time".into();
                         }
@@ -965,6 +966,7 @@ impl NspApp {
         self.finder.open = true;
         self.finder.replace |= replace;
         self.finder.focus = true;
+        self.focus_editor = false;
         if let Some(d) = self.docs.get(self.active) {
             let s = d.buf.primary();
             let text = d.buf.text(s.range());
@@ -1131,7 +1133,10 @@ impl NspApp {
             }
             CommandId::ShowExplorer => self.side.show(Panel::Explorer),
             CommandId::ShowOutline => self.side.show(Panel::Outline),
-            CommandId::ShowSearch => self.side.show(Panel::Search),
+            CommandId::ShowSearch => {
+                self.side.show(Panel::Search);
+                self.focus_editor &= !self.side.search.focus;
+            }
             CommandId::ZoomIn => self.zoom(self.config.zoom + 1),
             CommandId::ZoomOut => self.zoom(self.config.zoom - 1),
             CommandId::ZoomReset => self.zoom(0),
@@ -1555,27 +1560,44 @@ impl NspApp {
                 self.ctx.request_repaint_after(due - now);
             }
         }
-        if self.settled && now >= self.session_due {
-            self.session_due = now + Duration::from_millis(600);
-            let s = self.session();
-            if s != self.session_saved {
-                self.session_saved = s.clone();
+        if !self.settled {
+            return;
+        }
+        // Nothing below asks for another frame unless there is something left to write, so
+        // an idle window uses no processor time.
+        let session = self.session();
+        if session != self.session_saved {
+            if now >= self.session_due {
+                self.session_due = now + SESSION_DELAY;
+                self.session_saved = session.clone();
                 let dir = self.data_dir.clone();
                 self.io.push(move || {
-                    if let Err(e) = s.save(&dir) {
+                    if let Err(e) = session.save(&dir) {
                         tracing::warn!("couldn't save the session: {e}");
                     }
                 });
+            } else {
+                self.ctx.request_repaint_after(self.session_due - now);
             }
         }
-        if self.settled {
-            self.ctx.request_repaint_after(Duration::from_secs(3));
+        let recovery = self.config.crash_recovery;
+        let stale = |d: &Doc| {
+            if d.is_dirty() && recovery {
+                d.drafted != Some(d.buf.state())
+            } else {
+                d.drafted.is_some()
+            }
+        };
+        if !self.docs.iter().any(stale) {
+            return;
         }
-        if now >= self.drafts_due && self.settled {
+        if now < self.drafts_due {
+            self.ctx.request_repaint_after(self.drafts_due - now);
+        } else {
             self.drafts_due = now + DRAFT_DELAY;
             for d in &mut self.docs {
                 let state = d.buf.state();
-                if d.is_dirty() && self.config.crash_recovery {
+                if d.is_dirty() && recovery {
                     if d.drafted == Some(state) {
                         continue;
                     }
@@ -1643,7 +1665,8 @@ impl NspApp {
             return false;
         };
         let id = egui::Id::unique(("editor", d.id));
-        if std::mem::take(&mut self.focus_editor) && self.dialog.is_none() {
+        let wants_focus = self.focus_editor && self.dialog.is_none();
+        if wants_focus {
             ui.memory_mut(|m| m.request_focus(id));
         }
         let marks = Marks {
@@ -1653,6 +1676,13 @@ impl NspApp {
         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         ui.set_clip_rect(rect.intersect(ui.clip_rect()));
         let out = d.view.show(&mut ui, id, &mut d.buf, &look, marks);
+        if wants_focus {
+            // A dialog that has just closed still holds the focus back for a frame.
+            self.focus_editor = !ui.memory(|m| m.has_focus(id));
+            if self.focus_editor {
+                ui.ctx().request_repaint();
+            }
+        }
         if out.refused {
             self.status = "This file isn't plain text, so it can't be edited".into();
         }
@@ -1759,19 +1789,20 @@ impl eframe::App for NspApp {
         false
     }
 
-    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.finish();
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    #[cfg(any(windows, target_os = "macos"))]
     fn on_exit(&mut self) {
         self.finish();
     }
 }
 
 impl NspApp {
-    fn finish(&mut self) {
+    /// Writes everything that is still waiting. The last thing the app does.
+    pub fn finish(&mut self) {
         if let Err(e) = self.config.save(&self.data_dir) {
             tracing::warn!("couldn't save the settings: {e}");
         }

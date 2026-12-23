@@ -9,7 +9,7 @@ repository.workspace = true
 
 [dependencies]
 dirs = "7.0.0"
-eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "system_fonts", "persistence"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "persistence", "system_fonts"] }
 fontique = "0.13"
 image = "0.25.10"
 interprocess = "2.4.11"
@@ -22,6 +22,14 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 webbrowser = "1.2.8"
 
+# OpenGL runs on every Linux desktop. Windows and macOS have better native choices, and
+# Direct3D also works where there is no graphics driver, as in many virtual machines.
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu"] }
+
 [dev-dependencies]
-egui_kittest = { version = "0.38.1", features = ["wgpu", "snapshot"] }
+egui_kittest = { version = "0.38.1", features = ["eframe"] }
 tempfile = "3.27.0"

@@ -672,8 +672,7 @@ impl NspApp {
             let id = Id::unique("find text");
             let before = self.finder.query.clone();
             let field = widgets::field(ui, t, id, &mut self.finder.query, "Find", w - 268.0);
-            if std::mem::take(&mut self.finder.focus) {
-                field.request_focus();
+            if widgets::take_focus(&field, &mut self.finder.focus) {
                 select_all(ui, id, &self.finder.query);
             }
             if self.finder.query != before {

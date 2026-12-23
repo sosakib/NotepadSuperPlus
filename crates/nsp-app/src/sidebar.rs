@@ -8,6 +8,7 @@ use crate::paint;
 use crate::style::{self, color};
 use crate::widgets::{
     Kind, Row, button, caption, elided, field, focus_ring, icon_button, line_at, popup_frame,
+    take_focus,
 };
 use crate::{filetype, widgets};
 use eframe::egui::{
@@ -77,7 +78,8 @@ impl Side {
     pub fn show(&mut self, p: Panel) {
         self.visible = true;
         self.panel = p;
-        self.search.focus = p == Panel::Search;
+        // Without a folder there is no field to type in.
+        self.search.focus = p == Panel::Search && self.root().is_some();
     }
 
     pub fn root(&self) -> Option<&Path> {
@@ -809,9 +811,7 @@ impl NspApp {
                 "Search workspace…",
                 w - 6.0,
             );
-            if std::mem::take(&mut s.focus) {
-                r.request_focus();
-            }
+            take_focus(&r, &mut s.focus);
             if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 s.due = Some(Instant::now());
                 s.asked = None;

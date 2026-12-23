@@ -50,6 +50,20 @@ pub fn line_at(p: &Painter, x: f32, y: f32, g: Arc<Galley>) -> f32 {
     w
 }
 
+/// Moves the keyboard to `r` and says when it has arrived. A dialog that has just closed
+/// holds the focus back for a frame, so this asks until it worked.
+pub fn take_focus(r: &Response, wanted: &mut bool) -> bool {
+    if !*wanted {
+        return false;
+    }
+    *wanted = !r.has_focus();
+    if *wanted {
+        r.request_focus();
+        r.ctx.request_repaint();
+    }
+    !*wanted
+}
+
 pub fn focus_ring(ui: &Ui, r: &Response, rect: Rect, radius: f32, t: &Theme) {
     if r.has_focus() {
         let s = Stroke::new(2.0, color(t.accent));
