@@ -9,6 +9,7 @@ the older design documents, it is right and they are history.
 ```
 crates/nsp-core    everything that isn't drawing. No window, no unsafe code, tested on its own
 crates/nsp-app     the window: editor, preview, explorer, dialogs, themes
+vendor             one library with a small change, and why
 tools/icons        draws the logo and one icon per file type
 tools/package      builds the installers
 packaging/         the templates for them, and a smoke test for each system
@@ -86,7 +87,39 @@ On top of that, every push builds the packages for the three systems, installs t
 file, takes a picture, and removes them again. On Windows this starts from version 1 to check
 the upgrade.
 
-@MEASURED@
+## Measured
+
+On a Windows machine of GitHub without a graphics card, by
+[the test that runs on every push](../packaging/windows/smoke.ps1), December 2026:
+
+| | Version 1.0.1 | Version 2 |
+|---|---|---|
+| First start after installing | 8.1 s | 0.4 s |
+| Start until the window can be used, median of seven | 472 ms | 361 ms |
+| Memory | 113 MB in 7 processes | 97 MB in 1 process |
+| Size on the disk | 6.5 MB, and it needs the web view of Windows | 28.8 MB |
+
+One run, one machine. Another run gave 621 and 492 ms. With a graphics card both should be
+faster, but that hasn't been measured.
+
+On Linux, four cores, also drawn without a graphics card:
+
+| | |
+|---|---|
+| Start until the text of a file is on the screen | 0.12 s |
+| Processor time in ten seconds without touching it | none |
+| Memory | 165 MB, of which 75 MB belong to the app alone |
+| Open a file of 100 MB | 0.3 s |
+| A key in the middle of that file | 0.8 ms, at worst 2.6 ms |
+| Save it | 0.14 s |
+| Open 1.6 MB of Markdown with its preview | 1 s |
+
+Nothing was measured on a Mac.
+
+**Without a graphics card** Windows draws in software, for example in virtual machines and on
+remote desktops. The drawing library was very slow there, about 300 ms a frame. It is now about
+50 ms, thanks to [one changed shader](../vendor/README.md).
+
 ## What isn't there
 
 * Math, Mermaid diagrams and PDF export.
