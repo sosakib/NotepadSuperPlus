@@ -225,6 +225,8 @@ pub struct Options {
     /// Files and at most one folder to open.
     pub paths: Vec<PathBuf>,
     pub listener: Option<interprocess::local_socket::Listener>,
+    /// There is no earlier window whose place could be used again.
+    pub first_start: bool,
     /// When the program started, and the file to write the startup time to.
     pub bench: Option<(Instant, PathBuf)>,
 }
@@ -273,6 +275,7 @@ pub struct NspApp {
     font_loaded: String,
     /// Restoring is over, so the session may be written.
     settled: bool,
+    first_start: bool,
     bench: Option<(Instant, PathBuf)>,
 }
 
@@ -394,6 +397,7 @@ impl NspApp {
             config,
             data_dir,
             settled: false,
+            first_start: opts.first_start,
             bench: opts.bench,
             bus,
         };
@@ -1801,6 +1805,7 @@ impl eframe::App for NspApp {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.draw(ui, frame);
         self.note_startup();
+        self.fit_small_screen();
     }
 
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
@@ -1836,6 +1841,21 @@ impl NspApp {
                 std::fs::write(&out, format!("{:.1}", start.elapsed().as_secs_f64() * 1e3))
         {
             tracing::warn!("couldn't write the startup time: {e}");
+        }
+    }
+
+    /// A window that has no room at its usual size fills the screen instead.
+    fn fit_small_screen(&mut self) {
+        let Some(screen) = self.ctx.input(|i| i.viewport().monitor_size) else {
+            return;
+        };
+        if std::mem::take(&mut self.first_start) {
+            let window = self.ctx.content_rect().size();
+            // The taskbar or a panel needs some of the height.
+            if window.x > screen.x * 0.95 || window.y > screen.y * 0.92 {
+                let fill = egui::ViewportCommand::Maximized(true);
+                self.ctx.send_viewport_cmd(fill);
+            }
         }
     }
 

@@ -1,7 +1,7 @@
 # Security Policy
 
-The full security model (threat model, sanitization, CSP, supply-chain, privacy guarantees)
-is documented in [docs/08_Security_Model.md](docs/08_Security_Model.md).
+How version 2 protects your files is described in
+[docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md#safety).
 
 ## Supported versions
 
@@ -9,9 +9,8 @@ The latest minor release receives security fixes, shipped as a patch release.
 
 | Version | Supported |
 | ------- | --------- |
-| 1.5.x   | ✅ — please update to the latest release (currently **1.5.0**) |
-| 1.0.x   | ⚠️ — legacy minor, please upgrade to 1.5.0 |
-| < 1.0   | ❌ — pre-release builds, never published |
+| 2.0.x   | Yes |
+| 1.x     | No. It is a different program underneath. Please update, settings are kept |
 
 ## Reporting a vulnerability
 
@@ -28,14 +27,13 @@ and any suggested mitigation.
 ## Scope
 
 In scope: the desktop application and its build/release pipeline — remote code execution,
-sandbox/CSP escapes, path-traversal, content-sanitization bypass (malicious Markdown → script
-execution), supply-chain issues, and data-exfiltration regressions (the app makes **no** network
-calls except user-initiated update checks).
+a document that makes the app read or write files it shouldn't, unsafe HTML in an exported page,
+lost or damaged files, supply-chain issues, and any network connection (the app makes **none**).
 
-Out of scope: a compromised host OS/account, physical access, and third-party plugins (plugins
-are not executable in v1 — see [docs/17_Plugin_System_Proposal.md](docs/17_Plugin_System_Proposal.md)).
+Out of scope: a compromised system or account, and physical access. There are no plugins.
 
 ## Privacy guarantee
 
-Zero telemetry, zero analytics, zero tracking. This is verified in CI by a network-audit test
-that fails the build on any non-IPC socket. Any regression is treated as a security defect.
+No telemetry, no analytics, no tracking. The program contains no HTTP client. The only socket it
+opens is a local one, through which a second start hands its files to the window that is already
+open. Anything else is treated as a security defect.

@@ -31,8 +31,14 @@ fn name(data_dir: &Path) -> io::Result<Name<'static>> {
 pub fn hand_over(data_dir: &Path, paths: &[PathBuf]) -> bool {
     let send = || -> io::Result<()> {
         let mut s = Stream::connect(name(data_dir)?)?;
-        let list: Vec<_> = paths.iter().map(|p| p.to_string_lossy()).collect();
-        s.write_all(list.join("\0").as_bytes())?;
+        // The first separator is there even without a path. Windows forgets a connection
+        // that ends before anyone has listened, unless something is waiting to be read.
+        let mut list = String::from("\0");
+        for p in paths {
+            list.push_str(&p.to_string_lossy());
+            list.push('\0');
+        }
+        s.write_all(list.as_bytes())?;
         s.flush()
     };
     send()

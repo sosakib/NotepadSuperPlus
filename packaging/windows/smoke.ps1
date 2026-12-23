@@ -10,12 +10,30 @@ function Check($what, $ok) {
     Write-Host "ok: $what"
 }
 
+# People come from version 1, so start there: the published installer of 1.0.1.
+$old = Join-Path ([IO.Path]::GetTempPath()) "nsp-1.0.1-setup.exe"
+$url = "https://github.com/sosakib/NotepadSuperPlus/releases/download/v1.0.1/Notepad.Super.Plus_1.0.1_x64-setup.exe"
+Invoke-WebRequest $url -OutFile $old
+$hash = (Get-FileHash $old -Algorithm SHA256).Hash
+Check "version 1 is the published one" ($hash -eq "7fbef1ea1cde583e6b47a6957da518d0fc9630ece3822086711364e0c6138fd7")
+Start-Process $old -ArgumentList "/S" -Wait
+$entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Notepad Super Plus"
+Check "version 1 is installed" ((Get-ItemProperty $entry).DisplayVersion -eq "1.0.1")
+$oldDir = (Get-ItemProperty $entry).InstallLocation.Trim('"')
+$oldFiles = Get-ChildItem $oldDir -Recurse -File | ForEach-Object FullName
+Write-Host "version 1 was in ${oldDir}:" $oldFiles
+
 $setup = Get-Item "dist/*-setup.exe"
 $p = Start-Process $setup -ArgumentList "/S" -Wait -PassThru
 Check "setup finished" ($p.ExitCode -eq 0)
 $dir = Join-Path $env:LOCALAPPDATA "Notepad Super Plus"
 $exe = Join-Path $dir "notepad-super-plus.exe"
 Check "the program is there" (Test-Path $exe)
+
+Check "it took the place of version 1" ((Get-ItemProperty $entry).DisplayVersion -like "2.*")
+$kept = @("notepad-super-plus.exe", "uninstall.exe")
+$left = $oldFiles | Where-Object { (Test-Path $_) -and ((Split-Path $_ -Leaf) -notin $kept) }
+Check "nothing of version 1 is left: $left" (-not $left)
 
 $classes = "HKCU:\Software\Classes"
 $icon = (Get-ItemProperty "$classes\NotepadSuperPlus.md\DefaultIcon").'(default)'
@@ -31,7 +49,9 @@ Set-Content (Join-Path $data "session.json") '{"viewMode":"split"}'
 $demo = (Resolve-Path "packaging/demo.md").Path
 $command = (Get-ItemProperty "$classes\NotepadSuperPlus.md\shell\open\command").'(default)'
 Check "the command names the program" ($command -eq "`"$exe`" `"%1`"")
-$app = Start-Process $exe -ArgumentList "`"$demo`"" -PassThru
+$env:NSP_LOG = "info"
+$log = Join-Path $out "windows-log.txt"
+$app = Start-Process $exe -ArgumentList "`"$demo`"" -PassThru -RedirectStandardError $log
 $arrived = $false
 foreach ($i in 1..100) {
     Start-Sleep -Milliseconds 300
@@ -40,12 +60,26 @@ foreach ($i in 1..100) {
 }
 Start-Sleep 3
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-$picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-$graphics = [System.Drawing.Graphics]::FromImage($picture)
-$graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
-$picture.Save((Join-Path $out "windows.png"))
+function Picture($name) {
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+    $graphics = [System.Drawing.Graphics]::FromImage($picture)
+    $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+    $picture.Save((Join-Path $out $name))
+}
+Picture "windows.png"
 Check "the file arrived" $arrived
+
+# The taskbar asks the window for its icon.
+$user32 = Add-Type -PassThru -Name User32 -Namespace Smoke -MemberDefinition @"
+[DllImport("user32.dll")]
+public static extern IntPtr SendMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+"@
+$app.Refresh()
+$icons = 0..2 | ForEach-Object { $user32::SendMessageW($app.MainWindowHandle, 0x7F, [IntPtr]$_, [IntPtr]96) }
+Write-Host "icons of the window (small, big, small for the taskbar): $icons"
+Start-Sleep 8
+Picture "windows-later.png"
 
 # A second start hands its file to the first and ends.
 $second = Start-Process $exe -ArgumentList "`"$((Resolve-Path README.md).Path)`"" -PassThru

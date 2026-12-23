@@ -156,6 +156,9 @@ Section "${NAME}" SecApp
     ${If} ${FileExists} "$2\uninstall.exe"
       DetailPrint "Removing version $1"
       ExecWait '"$2\uninstall.exe" /S _?=$2'
+      ; Run this way, an uninstaller waits for the end but can't remove itself.
+      Delete "$2\uninstall.exe"
+      RMDir "$2"
     ${EndIf}
   ${EndIf}
 

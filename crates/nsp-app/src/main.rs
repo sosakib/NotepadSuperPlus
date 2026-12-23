@@ -2,6 +2,8 @@
 
 // No console window next to the app on Windows, except while developing.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+// The one exception is the bridge to the Mac application object.
+#![deny(unsafe_code)]
 
 mod app;
 mod chrome;
@@ -110,15 +112,20 @@ fn main() -> ExitCode {
     } else {
         window.with_decorations(false)
     };
+    // Later starts put the window back where it was.
+    let place = data_dir.join("window.ron");
+    let first_start = !place.exists();
     let native = eframe::NativeOptions {
         viewport: window,
-        persistence_path: Some(data_dir.join("window.ron")),
+        centered: first_start,
+        persistence_path: Some(place),
         ..Default::default()
     };
     let opts = Options {
         data_dir,
         paths,
         listener,
+        first_start,
         bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {

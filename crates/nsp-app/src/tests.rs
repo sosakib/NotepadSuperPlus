@@ -42,6 +42,7 @@ impl App {
             data_dir,
             paths,
             listener,
+            first_start: false,
             bench: None,
         };
         let h = Harness::builder()
@@ -537,6 +538,7 @@ fn how_quick_is_a_large_file() {
 
     let md =
         "# Title\n\nSome *text* with `code` and a [link](x.md).\n\n- one\n- two\n\n".repeat(20_000);
+    let (_t, dir) = home();
     let start = Instant::now();
     let mut b = App::with_file(&dir, "big.md", &md);
     b.cmd(Key::Num3);
