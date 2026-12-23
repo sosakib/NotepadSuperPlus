@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=@NAME@
+GenericName=Text Editor
+Comment=@SUMMARY@
+Exec=@EXE@ %F
+Icon=@ID@
+Terminal=false
+Categories=Utility;TextEditor;
+Keywords=markdown;text;notes;editor;code;
+MimeType=@MIME@
+StartupNotify=true
+StartupWMClass=@ID@
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=@EXE@ --new-window

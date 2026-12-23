@@ -12,6 +12,8 @@ mod filetype;
 mod icons;
 mod images;
 mod instance;
+#[cfg(target_os = "macos")]
+mod macos;
 mod paint;
 mod preview;
 mod sidebar;
@@ -119,7 +121,7 @@ fn main() -> ExitCode {
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
         Ok(Box::new(NspApp::new(&cc.egui_ctx, opts)))
     };
-    match eframe::run_native(ID, native, Box::new(start)) {
+    match run(native, Box::new(start)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             tracing::error!("{e}");
@@ -132,4 +134,18 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn run(native: eframe::NativeOptions, start: eframe::AppCreator<'_>) -> eframe::Result {
+    eframe::run_native(ID, native, start)
+}
+
+#[cfg(target_os = "macos")]
+fn run(native: eframe::NativeOptions, start: eframe::AppCreator<'_>) -> eframe::Result {
+    let events = winit::event_loop::EventLoop::<eframe::UserEvent>::with_user_event().build()?;
+    macos::install();
+    let mut app = eframe::create_native(ID, native, start, &events);
+    events.run_app(&mut app)?;
+    Ok(())
 }

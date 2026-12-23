@@ -1,23 +1,7 @@
 version: 2
 updates:
-  # Frontend (npm/pnpm) — manifests appear in Stage 1; Dependabot no-ops until then.
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    labels: ["dependencies", "frontend"]
-    commit-message:
-      prefix: "chore(deps)"
-    # Opener 2.6+ requires Tauri 2.12; bump it together with tauri and @tauri-apps/api.
-    ignore:
-      - dependency-name: "@tauri-apps/plugin-opener"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
-
-  # Rust core (Cargo) — appears in Stage 1.
   - package-ecosystem: "cargo"
-    directory: "/src-tauri"
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -25,12 +9,13 @@ updates:
     labels: ["dependencies", "rust"]
     commit-message:
       prefix: "chore(deps)"
-    # Opener 2.6+ requires Tauri 2.12; bump it together with tauri and @tauri-apps/api.
-    ignore:
-      - dependency-name: "tauri-plugin-opener"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+    groups:
+      # These are released together and only work together.
+      egui:
+        patterns: ["egui*", "eframe", "epaint", "emath"]
+      objc2:
+        patterns: ["objc2*"]
 
-  # GitHub Actions themselves.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -74,6 +74,9 @@ pub enum Msg {
     Arrived(Vec<PathBuf>),
     Font(String, Option<(Vec<u8>, u32)>),
     FontList(Vec<String>),
+    /// The system wants the app to quit, and something is unsaved.
+    #[cfg(target_os = "macos")]
+    Quit,
 }
 
 pub struct Opened {
@@ -300,6 +303,16 @@ impl NspApp {
         if let Some(l) = opts.listener {
             let bus = bus.clone();
             instance::serve(l, move |paths| bus.send(Msg::Arrived(paths)));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let bus = bus.clone();
+            crate::macos::listen(move |ask| {
+                bus.send(match ask {
+                    crate::macos::Ask::Open(paths) => Msg::Arrived(paths),
+                    crate::macos::Ask::Quit => Msg::Quit,
+                });
+            });
         }
         let b = bus.clone();
         let watcher = FolderWatcher::new(move |paths| b.send(Msg::Changed(paths)))
@@ -815,6 +828,8 @@ impl NspApp {
         let asked = self.ctx.input(|i| i.viewport().close_requested());
         let dirty = self.docs.iter().any(Doc::is_dirty);
         let busy = self.docs.iter().any(|d| d.saving);
+        #[cfg(target_os = "macos")]
+        crate::macos::set_unsaved(dirty || busy);
         if self.quit_after_saves && !dirty && !busy && !self.leaving {
             self.leaving = true;
             self.ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -1339,6 +1354,8 @@ impl NspApp {
                     None => self.status = format!("{name} is not installed, using Cascadia Code"),
                 },
                 Msg::FontList(names) => self.fonts.extend(names),
+                #[cfg(target_os = "macos")]
+                Msg::Quit => self.ctx.send_viewport_cmd(ViewportCommand::Close),
             }
         }
     }

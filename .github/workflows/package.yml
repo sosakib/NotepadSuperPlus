@@ -1,0 +1,98 @@
+name: Packages
+
+# Builds what people download, then installs and uses it the way they would. Called by the
+# other workflows, so a release is built exactly like every change before it.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest image, so the program runs on older distributions as well.
+          - { system: linux, os: ubuntu-22.04 }
+          - { system: windows, os: windows-latest }
+          - { system: macos, os: macos-latest }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          key: ${{ matrix.system }}
+
+      - name: Tools (Linux)
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb xdotool imagemagick libgl1-mesa-dri libegl1 libxkbcommon-x11-0
+          curl -sSfL -o "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          echo "46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1  $RUNNER_TEMP/appimagetool" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Tools (Windows)
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress }
+          "MAKENSIS=$nsis" >> $env:GITHUB_ENV
+
+      - name: Build (Linux and Windows)
+        if: matrix.system != 'macos'
+        run: cargo build --release --locked -p notepad-super-plus
+
+      - name: Build for both kinds of Mac
+        if: matrix.system == 'macos'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked -p notepad-super-plus --target aarch64-apple-darwin
+          cargo build --release --locked -p notepad-super-plus --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create -output target/release/notepad-super-plus \
+            target/{aarch64,x86_64}-apple-darwin/release/notepad-super-plus
+
+      - name: Package
+        run: cargo run --release --locked -p nsp-package -- ${{ matrix.system }}
+
+      - name: Install, open a file, remove (Linux)
+        if: matrix.system == 'linux'
+        run: packaging/linux/smoke.sh
+      - name: Install, open a file, remove (Windows)
+        if: matrix.system == 'windows'
+        shell: pwsh
+        run: packaging/windows/smoke.ps1
+      - name: Install, open a file, quit (macOS)
+        if: matrix.system == 'macos'
+        run: packaging/macos/smoke.sh
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smoke-${{ matrix.system }}
+          path: target/smoke
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-${{ matrix.system }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14

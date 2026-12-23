@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@ID@</id>
+  <name>@NAME@</name>
+  <summary>@SUMMARY@</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.sosakib">
+    <name>Notepad Super Plus contributors</name>
+  </developer>
+  <description>
+    <p>
+      A fast native editor for Markdown, notes and code, with a live preview, folders,
+      search and themes. No accounts and no telemetry. Everything stays on your computer.
+    </p>
+  </description>
+  <launchable type="desktop-id">@ID@.desktop</launchable>
+  <url type="homepage">https://github.com/sosakib/NotepadSuperPlus</url>
+  <url type="bugtracker">https://github.com/sosakib/NotepadSuperPlus/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="2026-12-23"/>
+  </releases>
+</component>

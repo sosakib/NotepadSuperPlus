@@ -1,70 +1,39 @@
 name: Release
 
-# Builds the Windows installers (NSIS + MSI) on a version tag, generates
-# SHA-256 checksums, and publishes a draft GitHub Release for manual review.
-# Code signing is intentionally absent until a certificate exists — see
-# docs/18_Release_Checklist.md.
+# Builds the packages for every system on a version tag and prepares a draft release for a
+# person to look at. The packages are not signed yet, see docs/18_Release_Checklist.md.
 
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build & publish release artifacts
-    runs-on: windows-latest
+  package:
+    uses: ./.github/workflows/package.yml
+
+  draft:
+    name: Draft the release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: The tag has to match the version of the app
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          node-version: 22
-          cache: pnpm
-      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * | tee SHA256SUMS.txt
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install frontend deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build installers
-        run: pnpm tauri build
-
-      # Gated on the in-page number -- the part this codebase controls (budget 500 ms).
-      # The total carries only a loose 2000 ms sanity ceiling: ~1 s of it is Tauri and
-      # WebView2 creating the window before any of our code runs, and it moves with
-      # machine load, so a tight gate there would be flaky rather than informative.
-      # See docs/09 §2 and docs/reports/STARTUP_PERFORMANCE.md.
-      - name: Startup benchmark (gated)
-        shell: pwsh
-        run: ./scripts/bench/startup.ps1 -Runs 9 -FailInPageOver 500 -FailOver 2000
-
-      # Same script contributors run locally, so CI and a local release cannot drift.
-      - name: Package release bundle
-        shell: pwsh
-        run: |
-          ./scripts/package-release.ps1 -SkipBuild
-          Get-Content release/checksums/SHA256SUMS.txt
-
-      - name: Release title
-        id: title
-        shell: bash
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Draft GitHub Release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
-        with:
-          name: Notepad Super Plus ${{ steps.title.outputs.version }}
+          name: Notepad Super Plus ${{ github.ref_name }}
           draft: true
           body_path: docs/RELEASE_NOTES.md
-          files: |
-            release/installer/*
-            release/checksums/SHA256SUMS.txt
+          files: dist/*
