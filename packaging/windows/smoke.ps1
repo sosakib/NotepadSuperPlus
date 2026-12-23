@@ -43,6 +43,11 @@ function Measure-App($name, $exe) {
     Add-Content (Join-Path $out "windows-measured.txt") $line
 }
 
+function Get-Owner($type) {
+    (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\.$type" -ErrorAction SilentlyContinue).'(default)'
+}
+$ownerOfText = Get-Owner "txt"
+
 # People come from version 1, so start there: the published installer of 1.0.1.
 $old = Join-Path ([IO.Path]::GetTempPath()) "nsp-1.0.1-setup.exe"
 $url = "https://github.com/sosakib/NotepadSuperPlus/releases/download/v1.0.1/Notepad.Super.Plus_1.0.1_x64-setup.exe"
@@ -75,8 +80,7 @@ $icon = (Get-ItemProperty "$classes\NotepadSuperPlus.md\DefaultIcon").'(default)
 Check "Markdown has its own icon" ((Test-Path $icon) -and $icon.EndsWith("md.ico"))
 Check "Rust files are offered" ((Get-Item "$classes\.rs\OpenWithProgids").Property -contains "NotepadSuperPlus.rs")
 Check "the context menu has an entry" (Test-Path "$classes\SystemFileAssociations\.json\shell\NotepadSuperPlus\command")
-$text = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\.txt" -ErrorAction SilentlyContinue).'(default)'
-Check "text files keep their owner" ($text -ne "NotepadSuperPlus.txt")
+Check "text files belong to $ownerOfText again" ($ownerOfText -and (Get-Owner "txt") -eq $ownerOfText)
 
 $data = Join-Path $env:APPDATA "app.notepadsuperplus"
 New-Item -ItemType Directory -Force $data | Out-Null
@@ -132,6 +136,7 @@ Start-Process (Join-Path $dir "uninstall.exe") -ArgumentList "/S" -Wait
 foreach ($i in 1..50) { if (-not (Test-Path $dir)) { break }; Start-Sleep -Milliseconds 200 }
 Check "the program is gone" (-not (Test-Path $dir))
 Check "the types are gone" (-not (Get-ChildItem $classes | Where-Object { $_.PSChildName -like "NotepadSuperPlus.*" }))
+Check "text files still belong to $ownerOfText" ((Get-Owner "txt") -eq $ownerOfText)
 Check "the menu entries are gone" (-not (Test-Path "$classes\SystemFileAssociations\.json\shell\NotepadSuperPlus"))
 Check "settings stay" (Test-Path (Join-Path $data "window.ron"))
 Write-Host "The Windows package works."

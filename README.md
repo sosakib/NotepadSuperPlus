@@ -27,8 +27,6 @@ Many editors that look good are web pages in a window, and take their time. Many
 look their age. This one is a single native program, written in Rust, that is there at once and
 is a pleasure to look at.
 
-@MEASURED@
-
 ## What it does
 
 **Writing**

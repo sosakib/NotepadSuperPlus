@@ -69,6 +69,11 @@ VIAddVersionKey "LegalCopyright" "MIT License"
   WriteRegStr HKCU "${CLASSES}\${CLASS}\shell\open\command" "" '"$INSTDIR\${EXE}.exe" "%1"'
   WriteRegNone HKCU "${CLASSES}\.${EXT}\OpenWithProgids" "${CLASS}"
   WriteRegStr HKCU "${SETTINGS}\Capabilities\FileAssociations" ".${EXT}" "${CLASS}"
+  ; Version 1 left an empty owner behind when it was removed, which hides the real one.
+  ReadRegStr $0 HKCU "${CLASSES}\.${EXT}" ""
+  ${If} $0 == ""
+    DeleteRegValue HKCU "${CLASSES}\.${EXT}" ""
+  ${EndIf}
   ReadRegStr $0 HKCR ".${EXT}" ""
   ${If} $0 == ""
     WriteRegStr HKCU "${CLASSES}\.${EXT}" "" "${CLASS}"
@@ -159,6 +164,12 @@ Section "${NAME}" SecApp
       ; Run this way, an uninstaller waits for the end but can't remove itself.
       Delete "$2\uninstall.exe"
       RMDir "$2"
+      DeleteRegValue HKCU "${CLASSES}\.txt" "Plain Text_backup"
+      DeleteRegValue HKCU "${CLASSES}\.md" "Markdown_backup"
+      DeleteRegValue HKCU "${CLASSES}\.markdown" "Markdown_backup"
+      DeleteRegValue HKCU "${CLASSES}\.mdown" "Markdown_backup"
+      DeleteRegValue HKCU "${CLASSES}\.mkd" "Markdown_backup"
+      DeleteRegValue HKCU "${CLASSES}\.mdx" "Markdown_backup"
     ${EndIf}
   ${EndIf}
 
