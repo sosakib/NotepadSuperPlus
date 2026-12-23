@@ -1,54 +1,27 @@
-# ---- Node / frontend ----
-node_modules/
-dist/
-dist-ssr/
-.vite/
-*.local
-.eslintcache
-coverage/
-.turbo/
-pnpm-debug.log*
-npm-debug.log*
-yarn-error.log*
-
-# ---- Rust / Tauri ----
+# Built by cargo and by nsp-package
 target/
-**/target/
+/dist/
 *.rs.bk
-Cargo.lock.orig
-src-tauri/gen/
-src-tauri/target/
 
-# ---- Build output / packaging ----
+# Packages belong on a release, never in the repository
 *.exe
 *.msi
 *.dmg
 *.deb
 *.rpm
 *.AppImage
-release-artifacts/
 
-# Generated release bundle. Rebuild any time with `scripts/package-release.ps1`;
-# binaries belong on a GitHub Release, never in the repository. Safe to delete.
-/release/
-
-# ---- Editors / OS ----
+# Editors and systems
 .vscode/*
 !.vscode/extensions.json
-!.vscode/settings.shared.json
 .idea/
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# ---- Env / secrets ----
+# Secrets
 .env
 .env.*
 !.env.example
 *.pem
 *.key
-
-# ---- App runtime data (never commit) ----
-/data/
-drafts/
-logs/
