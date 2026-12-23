@@ -100,8 +100,14 @@ impl Side {
         self.search.clear();
     }
 
-    pub fn listed(&self, dir: &Path) -> bool {
+    pub fn is_open(&self, dir: &Path) -> bool {
         self.expanded.contains(dir)
+    }
+
+    /// Its contents have arrived, which is some time after it was opened.
+    #[cfg(test)]
+    pub fn listed(&self, dir: &Path) -> bool {
+        self.listings.contains_key(dir)
     }
 
     /// Every folder whose contents are on screen.

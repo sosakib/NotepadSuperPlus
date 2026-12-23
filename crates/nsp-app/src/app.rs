@@ -927,7 +927,7 @@ impl NspApp {
             .iter()
             .flat_map(|p| [Some(p.as_path()), p.parent()])
             .flatten()
-            .filter(|d| self.side.listed(d))
+            .filter(|d| self.side.is_open(d))
             .map(Path::to_owned)
             .collect();
         for d in dirs {
