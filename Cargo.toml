@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["crates/nsp-core", "crates/nsp-app"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+authors = ["Notepad Super Plus contributors"]
+repository = "https://github.com/sosakib/NotepadSuperPlus"

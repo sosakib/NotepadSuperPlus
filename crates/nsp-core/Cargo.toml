@@ -1,0 +1,31 @@
+[package]
+name = "nsp-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+ammonia = "4.2.7"
+chardetng = "1.0.0"
+comrak = { version = "1.4.0", default-features = false }
+dunce = "1.0.5"
+encoding_rs = "0.8.44"
+ignore = "0.4.35"
+notify = "9.0.1"
+regex = "1.13.2"
+ropey = { version = "1.6.1", default-features = false, features = ["simd"] }
+scraper = "0.29.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "default-fancy"] }
+toml = "1.2.3"
+tracing = "0.1.45"
+trash = "5.4.2"
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-default-fancy"] }
+unicode-segmentation = "1.14.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
