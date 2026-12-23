@@ -18,8 +18,6 @@ mod instance;
 mod macos;
 mod paint;
 mod preview;
-#[cfg(any(windows, target_os = "macos"))]
-mod shaders;
 mod sidebar;
 mod style;
 mod widgets;
@@ -32,11 +30,6 @@ use eframe::egui;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
-
-/// TEMPORARY: compares ways to draw on Windows.
-pub fn probe(what: &str) -> bool {
-    std::env::var("NSP_PROBE").is_ok_and(|v| v.split(',').any(|v| v == what))
-}
 
 const ID: &str = "app.notepadsuperplus";
 const HELP: &str = "\
@@ -128,8 +121,6 @@ fn main() -> ExitCode {
         persistence_path: Some(place),
         #[cfg(any(windows, target_os = "macos"))]
         wgpu_options: graphics(),
-        #[cfg(windows)]
-        dithering: !probe("nodither"),
         ..Default::default()
     };
     let opts = Options {
@@ -140,25 +131,6 @@ fn main() -> ExitCode {
         bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
-        #[cfg(any(windows, target_os = "macos"))]
-        if let Some(state) = &cc.wgpu_render_state {
-            shaders::prepare(state);
-        }
-        #[cfg(any(windows, target_os = "macos"))]
-        if probe("own")
-            && let Some(state) = &cc.wgpu_render_state
-        {
-            use eframe::egui_wgpu::{Renderer, RendererOptions};
-            *state.renderer.write() = Renderer::new(
-                &state.device,
-                state.target_format,
-                RendererOptions {
-                    dithering: !probe("nodither"),
-                    predictable_texture_filtering: true,
-                    ..Default::default()
-                },
-            );
-        }
         Ok(Box::new(NspApp::new(&cc.egui_ctx, opts)))
     };
     match run(native, Box::new(start)) {
@@ -189,6 +161,8 @@ fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
     // WGPU_BACKEND picks another one if a driver has a fault.
     setup.instance_descriptor.backends =
         wgpu::Backends::from_env().unwrap_or(wgpu::Backends::DX12 | wgpu::Backends::METAL);
+    // It would compile shaders for a kind of drawing the app never does.
+    setup.instance_descriptor.flags -= wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL;
     setup.power_preference =
         wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::LowPower);
     let describe = setup.device_descriptor;
@@ -196,25 +170,7 @@ fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
         memory_hints: wgpu::MemoryHints::MemoryUsage,
         ..describe(adapter)
     });
-    let mut surface = eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT;
-    if probe("flags0") {
-        setup.instance_descriptor.flags = wgpu::InstanceFlags::empty();
-    }
-    let dx = &mut setup.instance_descriptor.backend_options.dx12;
-    if probe("nowaitable") {
-        dx.latency_waitable_object = wgpu::Dx12UseFrameLatencyWaitableObject::None;
-    }
-    if probe("dontwait") {
-        dx.latency_waitable_object = wgpu::Dx12UseFrameLatencyWaitableObject::DontWait;
-    }
-    if probe("novsync") {
-        surface.present_mode = wgpu::PresentMode::AutoNoVsync;
-    }
-    if probe("latency1") {
-        surface.desired_maximum_frame_latency = Some(1);
-    }
     WgpuConfiguration {
-        surface,
         wgpu_setup: setup.into(),
         ..Default::default()
     }

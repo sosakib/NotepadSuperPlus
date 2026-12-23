@@ -89,7 +89,7 @@ Set-Content (Join-Path $data "session.json") '{"viewMode":"split"}'
 $demo = (Resolve-Path "packaging/demo.md").Path
 $command = (Get-ItemProperty "$classes\NotepadSuperPlus.md\shell\open\command").'(default)'
 Check "the command names the program" ($command -eq "`"$exe`" `"%1`"")
-$env:NSP_LOG = "debug,naga=info,eframe=trace,egui_wgpu=trace,egui_system_font_provider=trace"
+$env:NSP_LOG = "info,eframe=debug,egui_wgpu=debug,wgpu_core=debug"
 $log = Join-Path $out "windows-log.txt"
 $app = Start-Process $exe -ArgumentList "`"$demo`"" -PassThru -RedirectStandardError $log
 $arrived = $false

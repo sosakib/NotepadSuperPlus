@@ -2,6 +2,7 @@
 resolver = "3"
 members = ["crates/nsp-core", "crates/nsp-app", "tools/icons", "tools/package"]
 default-members = ["crates/nsp-core", "crates/nsp-app"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "2.0.0"
@@ -10,6 +11,10 @@ rust-version = "1.95"
 license = "MIT"
 authors = ["Notepad Super Plus contributors"]
 repository = "https://github.com/sosakib/NotepadSuperPlus"
+
+# Draws many times faster on Windows without a graphics card: vendor/README.md
+[patch.crates-io]
+egui-wgpu = { path = "vendor/egui-wgpu" }
 
 [profile.release]
 lto = "fat"

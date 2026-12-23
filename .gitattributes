@@ -48,3 +48,4 @@
 docs/**             linguist-documentation
 *.md                linguist-documentation
 Cargo.lock          linguist-generated
+vendor/**           linguist-vendored
