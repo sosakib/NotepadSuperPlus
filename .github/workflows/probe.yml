@@ -16,7 +16,7 @@ jobs:
       - run: cargo build --release -p notepad-super-plus
       - shell: pwsh
         run: |
-          foreach ($v in "on","on,fills","on,triangles","on,draws","on,text","on,empty","on") {
+          foreach ($v in "on,plain","on,plain,opaque","on,sampled","on,level","on,loaded","on,fills") {
             $env:NSP_PROBE = $v
             $env:NSP_PROBE_OUT = "$env:RUNNER_TEMP\probe.txt"
             $env:NSP_DATA_DIR = "$env:RUNNER_TEMP\probe-data"

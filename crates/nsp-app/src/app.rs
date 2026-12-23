@@ -1929,6 +1929,17 @@ impl eframe::App for NspApp {
                 }
                 return;
             }
+            #[cfg(any(windows, target_os = "macos"))]
+            if ["plain", "sampled", "level", "loaded"]
+                .into_iter()
+                .any(crate::probe)
+            {
+                p.add(eframe::egui_wgpu::Callback::new_paint_callback(
+                    area,
+                    crate::shaders::Layers,
+                ));
+                return;
+            }
             if crate::probe("empty") {
                 return;
             }

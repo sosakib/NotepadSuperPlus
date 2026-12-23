@@ -18,6 +18,8 @@ mod instance;
 mod macos;
 mod paint;
 mod preview;
+#[cfg(any(windows, target_os = "macos"))]
+mod shaders;
 mod sidebar;
 mod style;
 mod widgets;
@@ -138,6 +140,10 @@ fn main() -> ExitCode {
         bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
+        #[cfg(any(windows, target_os = "macos"))]
+        if let Some(state) = &cc.wgpu_render_state {
+            shaders::prepare(state);
+        }
         #[cfg(any(windows, target_os = "macos"))]
         if probe("own")
             && let Some(state) = &cc.wgpu_render_state
