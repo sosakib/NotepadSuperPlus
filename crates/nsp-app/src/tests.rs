@@ -1,12 +1,13 @@
 //! The whole window, driven by keys and clicks as a person would.
 
-use crate::app::{NspApp, Options};
+use crate::app::{FileOp, NspApp, Options, Pick};
 use crate::dialogs::Dialog;
 use crate::sidebar::Panel;
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Event, Key, Modifiers, PointerButton, Pos2, ViewportEvent, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use nsp_core::drafts::DraftStore;
 use nsp_core::session::ViewMode;
 use nsp_core::theme;
 use std::fs;
@@ -116,6 +117,31 @@ impl App {
 
     fn on_disk(&self, name: &str) -> String {
         fs::read_to_string(self.dir.join(name)).unwrap()
+    }
+
+    fn drafts(&self) -> Vec<nsp_core::drafts::Draft> {
+        let store = DraftStore::new(&self.dir.join("data"));
+        store.load_all().into_iter().map(|d| d.1).collect()
+    }
+
+    /// Waits until a recovery copy with this text is on the disk.
+    #[track_caller]
+    fn drafted(&mut self, text: &str) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while !self.drafts().iter().any(|d| d.text == text) {
+            assert!(Instant::now() < end, "no copy of {text:?}");
+            self.h.step();
+            std::thread::sleep(Duration::from_millis(4));
+        }
+    }
+
+    /// Starts a save and types before its answer is seen.
+    fn save_and_type(&mut self, text: &str) {
+        let a = self.h.state_mut();
+        let id = a.docs[0].id;
+        a.save(id);
+        assert!(a.docs[0].saving);
+        a.docs[0].buf.insert(text);
     }
 
     fn quit(mut self) {
@@ -342,6 +368,178 @@ fn unsaved_text_survives_a_crash() {
     assert_eq!(texts, ["never saved", "not yet saved\n"]);
     assert!(b.h.state().docs.iter().all(|d| d.is_dirty()));
     assert_eq!(b.on_disk("note.md"), "saved\n");
+}
+
+#[test]
+fn saving_and_quitting_at_once_leaves_no_recovery_copy() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.write("one ");
+    a.drafted("one text\n");
+    a.write("two ");
+    a.cmd(Key::S);
+    a.until("it is saved", |a| !a.docs[0].is_dirty());
+    a.quit();
+    assert!(DraftStore::new(&dir.join("data")).load_all().is_empty());
+    let mut b = App::start(&dir, vec![], true);
+    b.until("it is back", |a| a.docs.len() == 1);
+    assert_eq!(b.text(), "one two text\n");
+}
+
+#[test]
+fn discarded_text_stays_discarded() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.write("unwanted ");
+    a.drafted("unwanted text\n");
+    a.ask_to_close();
+    a.click("Quit without saving");
+    std::thread::sleep(Duration::from_millis(2100));
+    a.steps(5);
+    a.quit();
+    assert!(DraftStore::new(&dir.join("data")).load_all().is_empty());
+}
+
+#[test]
+fn text_typed_while_saving_keeps_the_tab_open() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.write("one ");
+    a.h.state_mut().docs[0].close_after_save = true;
+    a.h.state_mut().quit_after_saves = true;
+    a.save_and_type("two ");
+    a.until("the save ends", |a| a.docs.iter().all(|d| !d.saving));
+    assert_eq!(a.text(), "one two text\n");
+    assert!(!a.h.state().docs[0].close_after_save);
+    assert!(!a.h.state().quit_after_saves);
+    a.cmd(Key::S);
+    a.until("it is saved", |a| !a.docs[0].is_dirty());
+    assert_eq!(a.h.state().docs.len(), 1);
+    assert_eq!(a.on_disk("note.md"), "one two text\n");
+}
+
+#[test]
+fn save_as_waits_for_a_running_save() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.write("one ");
+    a.save_and_type("two ");
+    let id = a.h.state().docs[0].id;
+    let to = dir.join("copy.md");
+    a.h.state_mut().picked(Pick::SaveAs(id), vec![to.clone()]);
+    a.h.state_mut().save(id);
+    a.until("it is saved there", |a| {
+        a.docs[0].path.as_ref() == Some(&to) && !a.docs[0].is_dirty()
+    });
+    assert_eq!(a.on_disk("copy.md"), "one two text\n");
+    assert_eq!(a.on_disk("note.md"), "one text\n");
+}
+
+#[test]
+fn a_refused_save_as_does_not_close_the_tab_later() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.cmd(Key::N);
+    a.write("new");
+    let id = a.h.state().docs[1].id;
+    a.h.state_mut().docs[1].close_after_save = true;
+    let taken = dir.join("note.md");
+    a.h.state_mut().picked(Pick::SaveAs(id), vec![taken]);
+    assert!(!a.h.state().docs[1].close_after_save);
+    assert_eq!(a.on_disk("note.md"), "text\n");
+}
+
+#[test]
+fn a_recovery_copy_follows_a_rename() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "a.md", "text\n");
+    a.write("more ");
+    a.drafted("more text\n");
+    let (from, to) = (dir.join("a.md"), dir.join("b.md"));
+    fs::rename(&from, &to).unwrap();
+    let new = to.clone();
+    a.h.state().file_op(move || Ok(FileOp::Renamed(from, new)));
+    let end = Instant::now() + Duration::from_secs(20);
+    while a.drafts()[0].path.as_ref() != Some(&to) {
+        assert!(Instant::now() < end, "the copy has the old name");
+        a.h.step();
+        std::thread::sleep(Duration::from_millis(4));
+    }
+}
+
+#[test]
+fn recovered_text_does_not_hide_a_newer_file() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.write("mine ");
+    a.drafted("mine text\n");
+    std::mem::forget(a);
+    fs::write(dir.join("note.md"), "changed by someone else\n").unwrap();
+    let mut b = App::start(&dir, vec![], true);
+    b.until("it is back", |a| a.docs.len() == 1);
+    assert_eq!(b.text(), "mine text\n");
+    assert!(b.h.state().docs[0].conflict);
+    b.cmd(Key::S);
+    b.steps(5);
+    assert_eq!(b.on_disk("note.md"), "changed by someone else\n");
+}
+
+#[test]
+fn every_tab_gets_its_preview_and_colours() {
+    let (_t, dir) = home();
+    let large = "Some *text* with `code` in it.\n\n".repeat(20_000);
+    let mut paths = Vec::new();
+    for (name, text) in [("a.md", &*large), ("b.md", "# B\n"), ("c.md", "# C\n")] {
+        fs::write(dir.join(name), text).unwrap();
+        paths.push(dir.join(name));
+    }
+    let mut a = App::start(&dir, paths, false);
+    a.until("all are open", |a| a.docs.len() == 3);
+    a.until("the first page is done", |a| {
+        a.docs[a.active].rendered.is_some()
+    });
+    for d in &mut a.h.state_mut().docs {
+        (d.sent, d.rendered) = (None, None);
+        d.view.forget_highlighting(&d.buf);
+    }
+    for i in [0, 1, 2, 0, 1] {
+        a.h.state_mut().activate(i);
+        a.h.step();
+    }
+    a.until("the tab in the middle is drawn", |a| {
+        a.docs[1].rendered.is_some() && a.docs[1].view.is_coloured()
+    });
+}
+
+#[test]
+fn odd_lists_and_growing_tables_draw() {
+    let (_t, dir) = home();
+    let odd =
+        "<ol start=\"0\"></ol>\n\n<ol start=\"18446744073709551615\"><li>a</li><li>b</li></ol>\n";
+    let mut a = App::with_file(&dir, "note.md", odd);
+    a.h.state_mut().set_mode(ViewMode::Split);
+    a.until("it is drawn", |a| a.docs[0].rendered.is_some());
+    for n in (1..9).chain([2, 7, 3, 8]) {
+        let row = "| x ".repeat(n) + "|\n";
+        let text = format!("{row}{}|\n{row}", "|---".repeat(n));
+        let old = a.h.state().docs[0].rendered.clone().unwrap();
+        a.h.state_mut().docs[0].buf.replace_all(&text);
+        a.until("the table is drawn", |a| {
+            let r = a.docs[0].rendered.as_ref().unwrap();
+            !std::sync::Arc::ptr_eq(r, &old)
+        });
+    }
+}
+
+#[test]
+fn only_a_line_break_starts_a_line() {
+    let (_t, dir) = home();
+    let text = "a\u{c}b\u{2028}c\u{85}d\u{b}e\r\nf\n";
+    let mut a = App::with_file(&dir, "note.c", text);
+    assert_eq!(a.h.state().docs[0].buf.len_lines(), 3);
+    a.write("x\u{2028}y\u{c}z");
+    a.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(a.h.state().docs[0].buf.len_lines(), 4);
 }
 
 #[test]

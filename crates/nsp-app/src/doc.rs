@@ -3,7 +3,7 @@
 use crate::editor::EditorView;
 use crate::preview::Preview;
 use nsp_core::buffer::Buffer;
-use nsp_core::files::{DiskStamp, LoadedFile};
+use nsp_core::files::{DiskStamp, Expect, LoadedFile};
 use nsp_core::language;
 use nsp_core::markdown::{Rendered, Stats};
 use nsp_core::text_codec::{LineEnding, TextEncoding};
@@ -27,8 +27,9 @@ pub struct Doc {
     /// The file changed on disk while there were unsaved changes here.
     pub conflict: bool,
     pub saving: bool,
-    /// Changed again while a save was running.
-    pub save_again: bool,
+    /// Asked for while a save was running: where to, if not over the same file, and what
+    /// must be there.
+    pub next_save: Option<(Option<PathBuf>, Expect)>,
     pub close_after_save: bool,
     pub rendered: Option<Arc<Rendered>>,
     pub stats: Option<Stats>,
@@ -66,7 +67,7 @@ impl Doc {
             lossy: false,
             conflict: false,
             saving: false,
-            save_again: false,
+            next_save: None,
             close_after_save: false,
             rendered: None,
             stats: None,

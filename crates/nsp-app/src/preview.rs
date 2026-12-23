@@ -52,6 +52,9 @@ pub struct Preview {
     share: Option<f32>,
     /// Heights of nested blocks, by address. Valid for as long as `data` is.
     nested: HashMap<usize, f32>,
+    /// Column widths of tables by address, and the room they were made for. Also only
+    /// valid for as long as `data` is.
+    columns: HashMap<usize, (f32, Arc<Vec<f32>>)>,
     open: HashMap<String, bool>,
     goto: Option<String>,
     goto_y: Option<f32>,
@@ -73,6 +76,7 @@ impl Preview {
     pub fn set(&mut self, data: Arc<Rendered>) {
         let old = self.data.replace(Arc::clone(&data));
         self.nested.clear();
+        self.columns.clear();
         let n = self.count();
         // Unchanged blocks at the start and the end keep their measured heights.
         let (mut heights, mut known) = (vec![0.0; n], vec![false; n]);
@@ -586,7 +590,9 @@ impl Preview {
         let tight = items
             .iter()
             .all(|i| i.body.len() <= 1 || !matches!(i.body[1].block, Block::Paragraph(_)));
-        let digits = start.map_or(0, |s| (s + items.len() as u64).ilog10() + 1);
+        let digits = start.map_or(0, |s| {
+            s.saturating_add(items.len() as u64).max(1).ilog10() + 1
+        });
         let indent = if start.is_some() {
             16.0 + digits as f32 * 9.0
         } else {
@@ -619,7 +625,7 @@ impl Preview {
                         p.text(
                             pos2(top.x + indent - 8.0, mid),
                             egui::Align2::RIGHT_CENTER,
-                            format!("{}.", first + i as u64),
+                            format!("{}.", first.saturating_add(i as u64)),
                             ui_font(cx.size),
                             color(t.fg_secondary),
                         );
@@ -861,20 +867,16 @@ impl Preview {
         const PAD: Vec2 = vec2(13.0, 8.0);
         let n = align.len().max(1);
         let was = std::mem::take(&mut cx.center);
-        let key = ui
-            .scope_id()
-            .with(("widths", std::ptr::from_ref(rows) as *const () as usize));
+        let key = std::ptr::from_ref(rows) as *const () as usize;
         let avail = ui.available_width();
-        let cached: Option<Arc<Vec<f32>>> = ui.data(|d| d.get_temp(key));
-        let widths = match cached.filter(|w| w.last() == Some(&avail)) {
-            Some(w) => w,
-            None => {
+        let widths = match self.columns.get(&key) {
+            Some((room, w)) if *room == avail => Arc::clone(w),
+            _ => {
                 let w = Arc::new(column_widths(ui, cx, n, rows, avail, PAD.x));
-                ui.data_mut(|d| d.insert_temp(key, Arc::clone(&w)));
+                self.columns.insert(key, (avail, Arc::clone(&w)));
                 w
             }
         };
-        let widths = &widths[..n];
         let total: f32 = widths.iter().sum();
         let t = cx.theme;
         egui::ScrollArea::horizontal()
@@ -1474,6 +1476,5 @@ fn column_widths(
             }
         }
     }
-    out.push(avail);
     out
 }

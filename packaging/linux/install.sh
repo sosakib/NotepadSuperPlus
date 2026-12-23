@@ -12,7 +12,9 @@ find bin share -type f | while IFS= read -r file; do
         rm -f "${prefix:?}/${file:?}"
     else
         mkdir -p "$prefix/$(dirname "$file")"
-        cp "$file" "$prefix/$file"
+        # Moved into place, because a program that is running can't be written to.
+        cp "$file" "$prefix/$file.new"
+        mv -f "$prefix/$file.new" "$prefix/$file"
     fi
 done
 # Each of these is only there on some systems, and the app works without them.

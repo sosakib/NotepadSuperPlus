@@ -72,10 +72,12 @@ impl<R: Send + 'static> Worker<R> {
         Ok(Self { slot })
     }
 
-    /// Queues a request, replacing one that has not started.
-    pub fn submit(&self, request: R) {
-        self.slot.lock().pending = Some(request);
+    /// Queues a request. One that has not started makes way and is handed back, because
+    /// it will never be answered.
+    pub fn submit(&self, request: R) -> Option<R> {
+        let replaced = self.slot.lock().pending.replace(request);
         self.slot.wake.notify_one();
+        replaced
     }
 }
 
@@ -102,10 +104,10 @@ mod tests {
             done.send((n, interrupt.raised())).unwrap();
         })
         .unwrap();
-        w.submit(1);
+        assert_eq!(w.submit(1), None);
         assert_eq!(started.recv(), Ok(1));
-        w.submit(2);
-        w.submit(3);
+        assert_eq!(w.submit(2), None);
+        assert_eq!(w.submit(3), Some(2), "2 is handed back");
         go.send(()).unwrap();
         go.send(()).unwrap();
         assert_eq!(results.recv(), Ok((1, true)), "the running job is told");

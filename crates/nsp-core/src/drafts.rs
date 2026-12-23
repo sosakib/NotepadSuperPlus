@@ -3,6 +3,7 @@
 //! there at startup is work that a crash or power cut would have destroyed.
 
 use crate::error::{ErrorCode, NspError, NspResult};
+use crate::files::DiskStamp;
 use crate::storage;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -15,6 +16,9 @@ pub struct Draft {
     pub path: Option<PathBuf>,
     pub title: String,
     pub text: String,
+    /// The version of the file the text was based on.
+    #[serde(default)]
+    pub stamp: Option<DiskStamp>,
 }
 
 pub struct DraftStore {
@@ -87,6 +91,10 @@ mod tests {
             path: None,
             title: "Untitled-1.md".into(),
             text: "unsaved\nআমি".into(),
+            stamp: Some(DiskStamp {
+                modified: Some(std::time::SystemTime::now()),
+                len: 3,
+            }),
         };
         store.write("1-1", &draft).unwrap();
         fs::write(d.path().join("drafts/bad.json"), "{").unwrap();

@@ -6,6 +6,7 @@
 
 use crate::error::{ErrorCode, NspError, NspResult};
 use crate::text_codec::{self, LineEnding, TextEncoding};
+use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -20,7 +21,7 @@ static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// What a file looked like the last time we read or wrote it. Two equal stamps mean the
 /// file has not been touched since.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiskStamp {
     pub modified: Option<SystemTime>,
     pub len: u64,

@@ -403,6 +403,17 @@ impl EditorView {
         }
     }
 
+    /// Asks for the colours once more. The highlighter drops a question when another
+    /// document's comes in, so this is needed when a document is shown again.
+    pub fn ask_again(&mut self) {
+        self.asked = None;
+    }
+
+    #[cfg(test)]
+    pub fn is_coloured(&self) -> bool {
+        self.spans.first().is_some_and(Option::is_some)
+    }
+
     /// Forgets all colours, for when the file's type changed.
     pub fn forget_highlighting(&mut self, buf: &Buffer) {
         self.spans.fill(None);

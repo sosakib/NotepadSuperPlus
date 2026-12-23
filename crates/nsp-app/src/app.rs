@@ -267,6 +267,8 @@ pub struct NspApp {
     highlighter: Option<Worker<highlight::Request>>,
     renderer: Option<Worker<RenderJob>>,
     matcher: Option<Worker<FindJob>>,
+    /// The document the highlighter was last asked about.
+    coloured: u64,
     render_due: Option<Instant>,
     render_took: Duration,
     title: String,
@@ -374,6 +376,7 @@ impl NspApp {
             docs: Vec::new(),
             active: 0,
             next_id: 1,
+            coloured: 0,
             untitled: 0,
             theme: theme::resolve(&config.theme, true),
             themed: false,
@@ -570,6 +573,12 @@ impl NspApp {
                         if *d.buf.rope() != draft.text {
                             d.buf.replace_all(&draft.text);
                             self.status = "Restored unsaved changes from last time".into();
+                            if draft.stamp.is_some() && draft.stamp != d.stamp {
+                                // Someone else changed the file since. Keep the old stamp, so
+                                // this is still known after another crash.
+                                d.conflict = true;
+                                d.stamp = draft.stamp;
+                            }
                         }
                         d.draft_key = key;
                         d.drafted = Some(d.buf.state());
@@ -718,13 +727,16 @@ impl NspApp {
         let Some(d) = self.docs.iter_mut().find(|d| d.id == id) else {
             return;
         };
+        if d.saving {
+            // A new place that was picked must not be forgotten for a plain save.
+            if to.is_some() || !matches!(d.next_save, Some((Some(_), _))) {
+                d.next_save = Some((to, expect));
+            }
+            return;
+        }
         let Some(path) = to.or_else(|| d.path.clone()) else {
             return;
         };
-        if d.saving {
-            d.save_again = true;
-            return;
-        }
         d.saving = true;
         let (rope, state) = (d.buf.rope().clone(), d.buf.state());
         let (encoding, eol) = (d.encoding, d.eol);
@@ -741,7 +753,7 @@ impl NspApp {
     fn saved(&mut self, id: u64, state: u64, result: NspResult<Saved>) {
         let Some(d) = self.doc_mut(id) else { return };
         d.saving = false;
-        let again = std::mem::take(&mut d.save_again);
+        let next = d.next_save.take();
         match result {
             Ok(s) => {
                 let renamed = d.path.as_ref() != Some(&s.path);
@@ -759,10 +771,21 @@ impl NspApp {
                 let (dirty, close) = (d.is_dirty(), d.close_after_save);
                 self.status = format!("Saved {}", short(&s.path));
                 self.remember(&s.path);
-                if again && dirty {
-                    self.save(id);
-                } else if close {
-                    self.drop_doc(id);
+                if !dirty {
+                    self.drop_draft(id);
+                }
+                match next {
+                    Some((Some(to), expect)) => self.write(id, Some(to), expect),
+                    Some(_) if dirty => self.save(id),
+                    _ if dirty => {
+                        // Typed in since. Whatever was to follow the save has to wait.
+                        self.quit_after_saves = false;
+                        if let Some(d) = self.doc_mut(id) {
+                            d.close_after_save = false;
+                        }
+                    }
+                    _ if close => self.drop_doc(id),
+                    _ => {}
                 }
             }
             Err(e) => {
@@ -779,7 +802,20 @@ impl NspApp {
                     ErrorCode::Encoding => self.dialog = Some(Dialog::Encoding(id, e.message)),
                     _ => self.fail(&e),
                 }
+                if let Some((Some(to), expect)) = next {
+                    self.write(id, Some(to), expect);
+                }
             }
+        }
+    }
+
+    fn drop_draft(&mut self, id: u64) {
+        let drafts = Arc::clone(&self.drafts);
+        if let Some(d) = self.doc_mut(id)
+            && d.drafted.take().is_some()
+        {
+            let key = d.draft_key.clone();
+            self.io.push(move || drafts.remove(&key));
         }
     }
 
@@ -832,12 +868,7 @@ impl NspApp {
             .collect();
         // Everything stays in the session, only the unsaved text goes.
         for id in ids {
-            let drafts = Arc::clone(&self.drafts);
-            if let Some(d) = self.doc_mut(id) {
-                let key = d.draft_key.clone();
-                d.drafted = None;
-                self.io.push(move || drafts.remove(&key));
-            }
+            self.drop_draft(id);
         }
         self.leaving = true;
         self.ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -970,6 +1001,8 @@ impl NspApp {
                         };
                         d.title = file_name(&new);
                         d.path = Some(new);
+                        // No state has this number, so the recovery copy is written again.
+                        d.drafted = d.drafted.map(|_| u64::MAX);
                         d.sent = None;
                         d.view.forget_highlighting(&d.buf);
                     }
@@ -1379,7 +1412,7 @@ impl NspApp {
         }
     }
 
-    fn picked(&mut self, p: Pick, paths: Vec<PathBuf>) {
+    pub(crate) fn picked(&mut self, p: Pick, paths: Vec<PathBuf>) {
         match p {
             Pick::Open => self.open_any(paths),
             Pick::Folder => {
@@ -1401,6 +1434,9 @@ impl NspApp {
                 if let Some(o) = self.docs.iter().find(other) {
                     let msg = format!("{} is open in another tab. Close it first.", o.title);
                     self.quit_after_saves = false;
+                    if let Some(d) = self.doc_mut(id) {
+                        d.close_after_save = false;
+                    }
                     self.fail(&NspError::new(ErrorCode::InvalidInput, msg));
                     return;
                 }
@@ -1547,12 +1583,18 @@ impl NspApp {
         self.render_due = None;
         d.sent = Some(revision);
         if let Some(r) = &self.renderer {
-            r.submit(RenderJob {
+            let replaced = r.submit(RenderJob {
                 doc: d.id,
                 revision,
                 rope: d.buf.rope().clone(),
                 markdown: d.is_markdown(),
             });
+            let id = d.id;
+            if let Some(other) = replaced.filter(|j| j.doc != id)
+                && let Some(d) = self.doc_mut(other.doc)
+            {
+                d.sent = None;
+            }
         }
     }
 
@@ -1624,7 +1666,8 @@ impl NspApp {
                 d.drafted.is_some()
             }
         };
-        if !self.docs.iter().any(stale) {
+        // Text that was just discarded must not be written again in the last frame.
+        if self.leaving || !self.docs.iter().any(stale) {
             return;
         }
         if now < self.drafts_due {
@@ -1643,10 +1686,16 @@ impl NspApp {
                         d.draft_key.clone(),
                         d.buf.rope().clone(),
                     );
-                    let (path, title) = (d.path.clone(), d.title.clone());
+                    let (path, title, stamp) = (d.path.clone(), d.title.clone(), d.stamp);
                     self.io.push(move || {
                         let text = rope.to_string();
-                        if let Err(e) = store.write(&key, &Draft { path, title, text }) {
+                        let draft = Draft {
+                            path,
+                            title,
+                            text,
+                            stamp,
+                        };
+                        if let Err(e) = store.write(&key, &draft) {
                             tracing::warn!("couldn't write a recovery copy: {e}");
                         }
                     });
@@ -1721,6 +1770,10 @@ impl NspApp {
         }
         if out.refused {
             self.status = "This file isn't plain text, so it can't be edited".into();
+        }
+        if self.coloured != d.id {
+            self.coloured = d.id;
+            d.view.ask_again();
         }
         if let Some((dirty_from, visible)) = d.view.highlight_request(&d.buf)
             && let Some(h) = &self.highlighter
@@ -1872,6 +1925,13 @@ impl NspApp {
 
     /// Writes everything that is still waiting. The last thing the app does.
     pub fn finish(&mut self) {
+        let clean = |d: &&Doc| !d.is_dirty();
+        let saved: Vec<_> = self.docs.iter().filter(clean).map(|d| d.id).collect();
+        for id in saved {
+            self.drop_draft(id);
+        }
+        // Older settings may still be on their way, so the newest go last.
+        self.io.finish();
         if let Err(e) = self.config.save(&self.data_dir) {
             tracing::warn!("couldn't save the settings: {e}");
         }
@@ -1880,6 +1940,5 @@ impl NspApp {
         {
             tracing::warn!("couldn't save the session: {e}");
         }
-        self.io.finish();
     }
 }
