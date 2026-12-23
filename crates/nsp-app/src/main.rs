@@ -138,6 +138,21 @@ fn main() -> ExitCode {
         bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
+        #[cfg(any(windows, target_os = "macos"))]
+        if probe("own")
+            && let Some(state) = &cc.wgpu_render_state
+        {
+            use eframe::egui_wgpu::{Renderer, RendererOptions};
+            *state.renderer.write() = Renderer::new(
+                &state.device,
+                state.target_format,
+                RendererOptions {
+                    dithering: !probe("nodither"),
+                    predictable_texture_filtering: true,
+                    ..Default::default()
+                },
+            );
+        }
         Ok(Box::new(NspApp::new(&cc.egui_ctx, opts)))
     };
     match run(native, Box::new(start)) {

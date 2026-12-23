@@ -1899,6 +1899,31 @@ impl eframe::App for NspApp {
             }
         }
         self.draw(ui, frame);
+        if crate::probe("layers") && self.ctx.cumulative_frame_nr() == 10 {
+            let shapes = self
+                .ctx
+                .graphics(|g| g.clone().drain(&[], &Default::default()));
+            let whole = self.ctx.content_rect().area();
+            let mut big = Vec::new();
+            for s in shapes {
+                let kind = format!("{:?}", s.shape)
+                    .chars()
+                    .take(90)
+                    .collect::<String>();
+                let r = s.shape.visual_bounding_rect().intersect(s.clip_rect);
+                let part = if r.is_positive() {
+                    r.area() / whole
+                } else {
+                    0.0
+                };
+                big.push((part, kind));
+            }
+            big.sort_by(|a, b| b.0.total_cmp(&a.0));
+            eprintln!("LAYERS {:.2}", big.iter().map(|b| b.0).sum::<f32>());
+            for (p, k) in big.iter().take(25) {
+                eprintln!("LAYER {p:.3} {k}");
+            }
+        }
         self.note_startup();
         self.fit_small_screen();
     }

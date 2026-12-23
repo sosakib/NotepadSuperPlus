@@ -16,7 +16,7 @@ jobs:
       - run: cargo build --release -p notepad-super-plus
       - shell: pwsh
         run: |
-          foreach ($v in "on","on,pauses","on,empty","on,nobackdrop","on,nodither","on,flags0","on,nowaitable","on,nowaitable,flags0","on,nowaitable,flags0,pauses","on,nowaitable,nodither,flags0","on,dontwait,flags0","on,novsync,flags0","on") {
+          foreach ($v in "on","on,own","on,own,nodither","on,own,nobackdrop","on,own,pauses","on,own") {
             $env:NSP_PROBE = $v
             $env:NSP_PROBE_OUT = "$env:RUNNER_TEMP\probe.txt"
             $env:NSP_DATA_DIR = "$env:RUNNER_TEMP\probe-data"
