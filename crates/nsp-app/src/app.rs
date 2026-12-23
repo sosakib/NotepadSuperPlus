@@ -1848,6 +1848,9 @@ impl NspApp {
 
 impl eframe::App for NspApp {
     fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
+        if let Some((start, _)) = &self.bench {
+            self.phases += &format!(" frame {}", start.elapsed().as_millis());
+        }
         self.receive();
         self.keep_theme();
         self.keys();
@@ -1904,9 +1907,7 @@ impl NspApp {
         let Some((start, _)) = &self.bench else {
             return;
         };
-        if self.ctx.cumulative_frame_nr() == 0 {
-            self.phases += &format!(" first frame {}", start.elapsed().as_millis());
-        }
+        self.phases += &format!(" drawn {}", start.elapsed().as_millis());
         if !self.settled {
             return;
         }
