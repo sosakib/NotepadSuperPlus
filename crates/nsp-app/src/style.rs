@@ -46,7 +46,12 @@ pub fn text_format(font: FontId, color: Color32, bold: bool, italic: bool) -> Te
 }
 
 /// Text in the interface font at a given weight.
-pub fn rich(text: impl Into<String>, size: f32, weight: f32, color: Color32) -> egui::text::LayoutJob {
+pub fn rich(
+    text: impl Into<String>,
+    size: f32,
+    weight: f32,
+    color: Color32,
+) -> egui::text::LayoutJob {
     let mut f = text_format(ui_font(size), color, false, false);
     f.coords = VariationCoords::new([("wght", weight)]);
     egui::text::LayoutJob::single_section(text.into(), f)
@@ -79,7 +84,10 @@ pub fn fonts(custom: Option<(&str, Vec<u8>, u32)>) -> FontDefinitions {
     };
     add(INTER, include_bytes!("../assets/fonts/Inter.ttf"));
     add(CASCADIA, include_bytes!("../assets/fonts/CascadiaCode.ttf"));
-    add(JETBRAINS, include_bytes!("../assets/fonts/JetBrainsMono.ttf"));
+    add(
+        JETBRAINS,
+        include_bytes!("../assets/fonts/JetBrainsMono.ttf"),
+    );
     add(ICONS, include_bytes!("../assets/fonts/icons.ttf"));
     let mut family = |f: FontFamily, names: &[&str]| {
         defs.families
@@ -88,7 +96,10 @@ pub fn fonts(custom: Option<(&str, Vec<u8>, u32)>) -> FontDefinitions {
     family(FontFamily::Proportional, &[INTER, ICONS, CASCADIA]);
     family(FontFamily::Monospace, &[CASCADIA, INTER]);
     family(FontFamily::Name(CASCADIA.into()), &[CASCADIA, INTER]);
-    family(FontFamily::Name(JETBRAINS.into()), &[JETBRAINS, CASCADIA, INTER]);
+    family(
+        FontFamily::Name(JETBRAINS.into()),
+        &[JETBRAINS, CASCADIA, INTER],
+    );
     family(FontFamily::Name(ICONS.into()), &[ICONS]);
     if let Some((name, bytes, index)) = custom {
         family(FontFamily::Name(name.into()), &[name, CASCADIA, INTER]);
@@ -169,10 +180,46 @@ pub fn apply(ctx: &egui::Context, t: &Theme) {
         w.corner_radius = radius;
         w.expansion = 0.0;
     };
-    set(&mut w.noninteractive, t.bg_surface, t.border_subtle, t.fg_primary);
+    set(
+        &mut w.noninteractive,
+        t.bg_surface,
+        t.border_subtle,
+        t.fg_primary,
+    );
     set(&mut w.inactive, t.bg_app, t.border_strong, t.fg_secondary);
     set(&mut w.hovered, t.bg_hover, t.border_strong, t.fg_primary);
     set(&mut w.active, t.bg_active, t.accent, t.fg_primary);
     set(&mut w.open, t.bg_active, t.border_strong, t.fg_primary);
     ctx.set_style_of(theme, style);
+}
+
+/// Fixed width fonts people ask for that can't be bundled.
+const WANTED: &[&str] = &[
+    "Consolas",
+    "Fira Code",
+    "SF Mono",
+    "Menlo",
+    "Monaco",
+    "Source Code Pro",
+    "IBM Plex Mono",
+    "Hack",
+    "Ubuntu Mono",
+    "DejaVu Sans Mono",
+    "Courier New",
+];
+
+/// The ones of [`WANTED`] this computer has. Slow: reads the system's font list.
+pub fn installed() -> Vec<String> {
+    let mut c = fontique::Collection::new(fontique::CollectionOptions::default());
+    let has = |n: &&&str| c.family_id(n).is_some();
+    WANTED.iter().filter(has).map(|n| (*n).to_owned()).collect()
+}
+
+/// The bytes of an installed font, and its index in the file.
+pub fn find_font(name: &str) -> Option<(Vec<u8>, u32)> {
+    let mut c = fontique::Collection::new(fontique::CollectionOptions::default());
+    let family = c.family_by_name(name)?;
+    let font = family.default_font()?;
+    let bytes = font.load(None)?;
+    Some((bytes.as_ref().to_vec(), font.index()))
 }

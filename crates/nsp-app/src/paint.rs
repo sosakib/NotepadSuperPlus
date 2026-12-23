@@ -6,8 +6,8 @@
 
 use crate::style::{self, color, mix};
 use eframe::egui::{
-    self, Align2, Color32, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
-    pos2, vec2,
+    self, Align2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2,
+    text::LayoutJob, vec2,
 };
 use nsp_core::theme::{Rgb, Theme};
 use std::sync::Arc;
@@ -44,10 +44,7 @@ pub fn backdrop(p: &Painter, rect: Rect, t: &Theme) {
                     *c += (f32::from(g) - *c) * k;
                 }
             }
-            let at = pos2(
-                egui::lerp(rect.x_range(), u),
-                egui::lerp(rect.y_range(), v),
-            );
+            let at = pos2(egui::lerp(rect.x_range(), u), egui::lerp(rect.y_range(), v));
             let c = c.map(|c| c.round() as u8);
             mesh.colored_vertex(at, Color32::from_rgb(c[0], c[1], c[2]));
         }
@@ -141,8 +138,34 @@ fn outline(rect: Rect, radius: f32) -> Vec<(Pos2, Vec2)> {
     out
 }
 
+/// The outline of a convex shape given clockwise, with its corners rounded.
+pub fn rounded_polygon(points: &[Pos2], radius: f32) -> Vec<(Pos2, Vec2)> {
+    let n = points.len();
+    let mut out = Vec::new();
+    for i in 0..n {
+        let (before, at, after) = (points[(i + n - 1) % n], points[i], points[(i + 1) % n]);
+        let (a, b) = ((at - before).normalized(), (after - at).normalized());
+        // Outward normals of the two sides that meet here.
+        let (from, to) = (vec2(a.y, -a.x), vec2(b.y, -b.x));
+        let half = from.dot(to).clamp(-1.0, 1.0).acos() / 2.0;
+        let center = at - (from + to).normalized() * (radius / half.cos().max(0.1));
+        for s in 0..=8 {
+            let k = s as f32 / 8.0;
+            let m = (from * (1.0 - k) + to * k).normalized();
+            out.push((center + m * radius, m));
+        }
+    }
+    out
+}
+
 /// A smooth edged rounded rectangle blending between two colours along `dir`.
 pub fn gradient(p: &Painter, rect: Rect, radius: f32, colors: [Color32; 2], dir: Vec2) {
+    gradient_shape(p, &outline(rect, radius), colors, dir);
+}
+
+/// The same for any convex outline.
+pub fn gradient_shape(p: &Painter, ring: &[(Pos2, Vec2)], colors: [Color32; 2], dir: Vec2) {
+    let rect = Rect::from_points(&ring.iter().map(|r| r.0).collect::<Vec<_>>());
     let dir = dir.normalized();
     let reach = (rect.width() * dir.x.abs() + rect.height() * dir.y.abs()) / 2.0;
     let at = |q: Pos2| {
@@ -150,11 +173,10 @@ pub fn gradient(p: &Painter, rect: Rect, radius: f32, colors: [Color32; 2], dir:
         lerp(colors[0], colors[1], (d + 1.0) / 2.0)
     };
     let soft = 0.5 / p.pixels_per_point();
-    let ring = outline(rect, radius);
     let n = ring.len() as u32;
     let mut mesh = Mesh::default();
     mesh.colored_vertex(rect.center(), at(rect.center()));
-    for (q, normal) in &ring {
+    for (q, normal) in ring {
         mesh.colored_vertex(*q - *normal * soft, at(*q));
         mesh.colored_vertex(*q + *normal * soft, Color32::TRANSPARENT);
     }
@@ -194,8 +216,8 @@ pub fn halo(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
 }
 
 /// Text or an icon in the theme's gradient.
-pub fn gradient_text(p: &Painter, at: Pos2, anchor: Align2, s: impl ToString, font: FontId, t: &Theme) {
-    let galley = p.layout_no_wrap(s.to_string(), font, Color32::WHITE);
+pub fn gradient_text(p: &Painter, at: Pos2, anchor: Align2, job: LayoutJob, t: &Theme) {
+    let galley = p.layout_job(job);
     let rect = anchor.anchor_size(at, galley.size());
     let [a, b] = accent_colors(t);
     let mut galley = galley;
@@ -211,18 +233,11 @@ pub fn gradient_text(p: &Painter, at: Pos2, anchor: Align2, s: impl ToString, fo
     p.galley(rect.min, galley, Color32::WHITE);
 }
 
-pub fn icon(p: &Painter, at: Pos2, c: char, size: f32, col: Color32) {
-    p.text(at, Align2::CENTER_CENTER, c, style::icon_font(size), col);
+/// An icon on its own, for [`gradient_text`].
+pub fn icon_job(c: char, size: f32) -> LayoutJob {
+    LayoutJob::simple_singleline(c.to_string(), style::icon_font(size), Color32::WHITE)
 }
 
-/// A light wash from `rect`'s top edge down, for the header of a pane.
-pub fn sheen(p: &Painter, rect: Rect, col: Color32) {
-    let mut mesh = Mesh::default();
-    for (y, c) in [(rect.top(), col), (rect.bottom(), Color32::TRANSPARENT)] {
-        mesh.colored_vertex(pos2(rect.left(), y), c);
-        mesh.colored_vertex(pos2(rect.right(), y), c);
-    }
-    mesh.add_triangle(0, 1, 2);
-    mesh.add_triangle(1, 2, 3);
-    p.add(Shape::mesh(mesh));
+pub fn icon(p: &Painter, at: Pos2, c: char, size: f32, col: Color32) {
+    p.text(at, Align2::CENTER_CENTER, c, style::icon_font(size), col);
 }

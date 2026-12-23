@@ -52,9 +52,12 @@ pub fn local_path(src: &str, folder: &Path) -> Option<PathBuf> {
         return None;
     }
     let path = Path::new(&decoded);
-    let relative = path
-        .components()
-        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir | Component::ParentDir));
+    let relative = path.components().all(|c| {
+        matches!(
+            c,
+            Component::Normal(_) | Component::CurDir | Component::ParentDir
+        )
+    });
     let full = folder.join(path);
     (relative && !is_network_path(&full)).then_some(full)
 }
@@ -103,9 +106,8 @@ impl Images {
         while let Ok((path, image)) = self.rx.try_recv() {
             if let Some(e) = self.entries.get_mut(&path) {
                 e.done = true;
-                e.texture = image.map(|i| {
-                    ctx.load_texture(path.to_string_lossy(), i, TextureOptions::LINEAR)
-                });
+                e.texture = image
+                    .map(|i| ctx.load_texture(path.to_string_lossy(), i, TextureOptions::LINEAR));
             }
         }
         if !self.entries.contains_key(path) {

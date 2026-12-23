@@ -188,7 +188,8 @@ impl Preview {
         let rect = ui.available_rect_before_wrap();
         ui.advance_cursor_after_rect(rect);
         let back = ui.interact(rect, id, Sense::click());
-        ui.painter().rect_filled(rect, 0.0, fill(theme, Glass::Preview));
+        ui.painter()
+            .rect_filled(rect, 0.0, fill(theme, Glass::Preview));
         back.widget_info(|| WidgetInfo::labeled(Role::Document, true, "Preview"));
         let Some(data) = self.data.clone() else {
             return PreviewOutput::default();
@@ -250,7 +251,15 @@ impl Preview {
         cx.out
     }
 
-    fn scroll(&mut self, ui: &mut Ui, cx: &mut Cx<'_>, data: &Rendered, back: &Response, left: f32, rect: Rect) {
+    fn scroll(
+        &mut self,
+        ui: &mut Ui,
+        cx: &mut Cx<'_>,
+        data: &Rendered,
+        back: &Response,
+        left: f32,
+        rect: Rect,
+    ) {
         let mut dy = 0.0;
         if ui.rect_contains_pointer(rect) {
             dy -= ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta.y));
@@ -336,10 +345,7 @@ impl Preview {
         }
         let track = Rect::from_min_max(pos2(rect.right() - 12.0, rect.top()), rect.max);
         let before: f32 = self.heights[..self.top].iter().sum::<f32>() + self.offset;
-        let (at, size) = (
-            f64::from(before / total),
-            f64::from(rect.height() / total),
-        );
+        let (at, size) = (f64::from(before / total), f64::from(rect.height() / total));
         if let Some(to) = scrollbar(ui, id.with("bar"), track, theme, at, size, true) {
             let mut y = to as f32 * total;
             self.top = 0;
@@ -356,7 +362,14 @@ impl Preview {
         }
     }
 
-    fn measure(&mut self, ui: &mut Ui, cx: &mut Cx<'_>, data: &Rendered, i: usize, left: f32) -> f32 {
+    fn measure(
+        &mut self,
+        ui: &mut Ui,
+        cx: &mut Cx<'_>,
+        data: &Rendered,
+        i: usize,
+        left: f32,
+    ) -> f32 {
         if i < self.known.len() && !self.known[i] {
             let below = pos2(left, cx.clip.bottom() + 1000.0);
             self.heights[i] = self.block_at(ui, cx, data, i, below, true);
@@ -365,7 +378,15 @@ impl Preview {
         self.heights.get(i).copied().unwrap_or(0.0)
     }
 
-    fn block_at(&mut self, ui: &mut Ui, cx: &mut Cx<'_>, data: &Rendered, i: usize, at: Pos2, unseen: bool) -> f32 {
+    fn block_at(
+        &mut self,
+        ui: &mut Ui,
+        cx: &mut Cx<'_>,
+        data: &Rendered,
+        i: usize,
+        at: Pos2,
+        unseen: bool,
+    ) -> f32 {
         let lead = usize::from(data.frontmatter.is_some());
         let node = i.checked_sub(lead).and_then(|i| data.blocks.get(i));
         let above = if i == 0 {
@@ -464,13 +485,15 @@ impl Preview {
                 if *level <= 2 {
                     ui.add_space(9.0);
                     let r = ui.allocate_space(vec2(ui.available_width(), 1.0)).1;
-                    ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
+                    ui.painter()
+                        .hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
                 }
             }
             Block::Code(c) => self.code(ui, cx, c),
             Block::Rule => {
                 let r = ui.allocate_space(vec2(ui.available_width(), 17.0)).1;
-                ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
+                ui.painter()
+                    .hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
             }
             Block::Quote(body) => {
                 let colors = paint::accent_colors(t);
@@ -511,7 +534,8 @@ impl Preview {
             Block::Group(body) => self.nodes(ui, cx, body, GAP),
             Block::Footnotes(body) => {
                 let r = ui.allocate_space(vec2(ui.available_width(), 17.0)).1;
-                ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
+                ui.painter()
+                    .hline(r.x_range(), r.center().y, Stroke::new(1.0, paint::edge(t)));
                 let (size, fg) = (cx.size, cx.fg);
                 cx.size = 13.0;
                 cx.fg = color(t.fg_secondary);
@@ -532,7 +556,16 @@ impl Preview {
     ) {
         let back = ui.painter().add(Shape::Noop);
         let t = cx.theme;
-        let r = inset(ui, Margin { left: 20, right: 16, top: 12, bottom: 12 }, |ui| f(self, ui, cx));
+        let r = inset(
+            ui,
+            Margin {
+                left: 20,
+                right: 16,
+                top: 12,
+                bottom: 12,
+            },
+            |ui| f(self, ui, cx),
+        );
         let radius = 8.0;
         let fill = egui::epaint::RectShape::new(
             r,
@@ -572,7 +605,8 @@ impl Preview {
                 let p = ui.painter();
                 match (item.task, start) {
                     (Some(done), _) => {
-                        let box_ = Rect::from_center_size(pos2(top.x + 10.0, mid), Vec2::splat(15.0));
+                        let box_ =
+                            Rect::from_center_size(pos2(top.x + 10.0, mid), Vec2::splat(15.0));
                         if done {
                             paint::accent(p, box_, 4.0, t, 0.0);
                             paint::icon(p, box_.center(), icons::CHECK, 11.0, color(t.gradient_fg));
@@ -609,7 +643,14 @@ impl Preview {
         cx.center = was;
     }
 
-    fn details(&mut self, ui: &mut Ui, cx: &mut Cx<'_>, summary: &[Inline], open: bool, body: &[Node]) {
+    fn details(
+        &mut self,
+        ui: &mut Ui,
+        cx: &mut Cx<'_>,
+        summary: &[Inline],
+        open: bool,
+        body: &[Node],
+    ) {
         let name = blocks::plain_text(summary);
         let is_open = *self.open.get(&name).unwrap_or(&open);
         let t = cx.theme;
@@ -620,7 +661,13 @@ impl Preview {
         } else {
             icons::CHEVRON_RIGHT
         };
-        paint::icon(ui.painter(), pos2(rect.left() + 8.0, rect.center().y), c, 15.0, color(t.accent));
+        paint::icon(
+            ui.painter(),
+            pos2(rect.left() + 8.0, rect.center().y),
+            c,
+            15.0,
+            color(t.accent),
+        );
         let (job, _) = job(cx, summary, 600.0, rect.width() - 24.0);
         let g = ui.painter().layout_job(job);
         let at = pos2(rect.left() + 22.0, rect.center().y - g.size().y / 2.0);
@@ -649,8 +696,11 @@ impl Preview {
         let t = cx.theme;
         let back = ui.painter().add(Shape::Noop);
         let r = inset(ui, Margin::symmetric(14, 9), |ui| {
-            let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::click());
-            r.widget_info(|| WidgetInfo::selected(Role::DisclosureTriangle, true, is_open, "Frontmatter"));
+            let (rect, r) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::click());
+            r.widget_info(|| {
+                WidgetInfo::selected(Role::DisclosureTriangle, true, is_open, "Frontmatter")
+            });
             let c = if is_open {
                 icons::CHEVRON_DOWN
             } else {
@@ -660,11 +710,23 @@ impl Preview {
             let mid = rect.center().y;
             paint::icon(p, pos2(rect.left() + 6.0, mid), c, 14.0, color(t.accent));
             let left = egui::Align2::LEFT_CENTER;
-            p.text(pos2(rect.left() + 20.0, mid), left, "Frontmatter", ui_font(13.0), color(t.fg_primary));
+            p.text(
+                pos2(rect.left() + 20.0, mid),
+                left,
+                "Frontmatter",
+                ui_font(13.0),
+                color(t.fg_primary),
+            );
             let n = entries.len();
             let s = if n == 1 { "" } else { "s" };
             let right = egui::Align2::RIGHT_CENTER;
-            p.text(pos2(rect.right(), mid), right, format!("{n} field{s}"), ui_font(12.0), color(t.fg_muted));
+            p.text(
+                pos2(rect.right(), mid),
+                right,
+                format!("{n} field{s}"),
+                ui_font(12.0),
+                color(t.fg_muted),
+            );
             if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                 self.open.insert(KEY.into(), !is_open);
                 self.known.fill(false);
@@ -672,15 +734,29 @@ impl Preview {
             }
             if is_open {
                 ui.add_space(8.0);
-                egui::Grid::new("frontmatter").num_columns(2).spacing([20.0, 6.0]).show(ui, |ui| {
-                    for e in entries {
-                        ui.label(style::rich(e.key.as_str(), 13.0, 600.0, color(t.fg_secondary)));
-                        let font = if e.raw { FontId::monospace(12.5) } else { ui_font(13.0) };
-                        let text = egui::RichText::new(&e.value).font(font).color(color(t.fg_primary));
-                        ui.add(Label::new(text).wrap().selectable(true));
-                        ui.end_row();
-                    }
-                });
+                egui::Grid::new("frontmatter")
+                    .num_columns(2)
+                    .spacing([20.0, 6.0])
+                    .show(ui, |ui| {
+                        for e in entries {
+                            ui.label(style::rich(
+                                e.key.as_str(),
+                                13.0,
+                                600.0,
+                                color(t.fg_secondary),
+                            ));
+                            let font = if e.raw {
+                                FontId::monospace(12.5)
+                            } else {
+                                ui_font(13.0)
+                            };
+                            let text = egui::RichText::new(&e.value)
+                                .font(font)
+                                .color(color(t.fg_primary));
+                            ui.add(Label::new(text).wrap().selectable(true));
+                            ui.end_row();
+                        }
+                    });
             }
         });
         let shape = egui::epaint::RectShape::new(
@@ -700,44 +776,59 @@ impl Preview {
         let lines: Vec<&str> = code.text.split('\n').collect();
         let font = FontId::monospace(13.0);
         let row = 20.0;
-        let id = ui.id().with("code");
+        let id = ui.scope_id().with("code");
         let r = inset(ui, Margin::symmetric(16, 14), |ui| {
-            egui::ScrollArea::horizontal().id_salt("code").auto_shrink([false, true]).show(ui, |ui| {
-                ui.vertical(|ui| {
-                    for (c, chunk) in lines.chunks(CODE_CHUNK).enumerate() {
-                        let h = chunk.len() as f32 * row;
-                        let at = ui.cursor().min;
-                        if at.y > cx.clip.bottom() || at.y + h < cx.clip.top() {
-                            ui.allocate_space(vec2(1.0, h));
-                            continue;
-                        }
-                        let first = c * CODE_CHUNK;
-                        let mut job = LayoutJob {
-                            wrap: TextWrapping::no_max_width(),
-                            ..LayoutJob::default()
-                        };
-                        for (i, line) in chunk.iter().enumerate() {
-                            let spans = code.lines.as_ref().and_then(|l| l.get(first + i));
-                            append_code(&mut job, line, spans, &font, row, t);
-                            if i + 1 < chunk.len() {
-                                let f = TextFormat::simple(font.clone(), cx.fg);
-                                job.append("\n", 0.0, TextFormat { line_height: Some(row), ..f });
+            egui::ScrollArea::horizontal()
+                .id_salt("code")
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        for (c, chunk) in lines.chunks(CODE_CHUNK).enumerate() {
+                            let h = chunk.len() as f32 * row;
+                            let at = ui.cursor().min;
+                            if at.y > cx.clip.bottom() || at.y + h < cx.clip.top() {
+                                ui.allocate_space(vec2(1.0, h));
+                                continue;
                             }
+                            let first = c * CODE_CHUNK;
+                            let mut job = LayoutJob {
+                                wrap: TextWrapping::no_max_width(),
+                                ..LayoutJob::default()
+                            };
+                            for (i, line) in chunk.iter().enumerate() {
+                                let spans = code.lines.as_ref().and_then(|l| l.get(first + i));
+                                append_code(&mut job, line, spans, &font, row, t);
+                                if i + 1 < chunk.len() {
+                                    let f = TextFormat::simple(font.clone(), cx.fg);
+                                    job.append(
+                                        "\n",
+                                        0.0,
+                                        TextFormat {
+                                            line_height: Some(row),
+                                            ..f
+                                        },
+                                    );
+                                }
+                            }
+                            selectable(ui, cx, job, &[]);
                         }
-                        selectable(ui, cx, job, &[]);
-                    }
+                    });
                 });
-            });
         });
         let shape = egui::epaint::RectShape::new(
             r,
             10.0,
-            if t.glass { color(t.bg_app).gamma_multiply(0.62) } else { color(t.bg_surface) },
+            if t.glass {
+                color(t.bg_app).gamma_multiply(0.62)
+            } else {
+                color(t.bg_surface)
+            },
             Stroke::new(1.0, paint::edge(t)),
             egui::StrokeKind::Inside,
         );
         ui.painter().set(back, shape);
-        let corner = Rect::from_min_size(pos2(area.right() - 38.0, r.top() + 8.0), Vec2::splat(28.0));
+        let corner =
+            Rect::from_min_size(pos2(area.right() - 38.0, r.top() + 8.0), Vec2::splat(28.0));
         if ui.rect_contains_pointer(r) {
             let b = ui.interact(corner, id.with("copy"), Sense::click());
             b.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Copy code"));
@@ -770,7 +861,9 @@ impl Preview {
         const PAD: Vec2 = vec2(13.0, 8.0);
         let n = align.len().max(1);
         let was = std::mem::take(&mut cx.center);
-        let key = ui.id().with(("widths", std::ptr::from_ref(rows) as *const () as usize));
+        let key = ui
+            .scope_id()
+            .with(("widths", std::ptr::from_ref(rows) as *const () as usize));
         let avail = ui.available_width();
         let cached: Option<Arc<Vec<f32>>> = ui.data(|d| d.get_temp(key));
         let widths = match cached.filter(|w| w.last() == Some(&avail)) {
@@ -784,75 +877,91 @@ impl Preview {
         let widths = &widths[..n];
         let total: f32 = widths.iter().sum();
         let t = cx.theme;
-        egui::ScrollArea::horizontal().id_salt("table").auto_shrink([true, true]).show(ui, |ui| {
-            ui.vertical(|ui| {
-                let origin = ui.cursor().min;
-                let back = ui.painter().add(Shape::Noop);
-                for (ri, r) in rows.iter().enumerate() {
-                    let key = std::ptr::from_ref(r) as usize;
-                    let at = ui.cursor().min;
-                    if let Some(&h) = self.nested.get(&key)
-                        && self.goto.is_none()
-                        && (at.y > cx.clip.bottom() || at.y + h < cx.clip.top())
-                    {
-                        ui.allocate_space(vec2(total, h));
-                        continue;
-                    }
-                    let tint = ui.painter().add(Shape::Noop);
-                    let mut h = 0.0_f32;
-                    let mut x = at.x;
-                    for (ci, w) in widths.iter().enumerate() {
-                        let cell = Rect::from_min_size(
-                            pos2(x, at.y) + PAD,
-                            vec2(w - PAD.x * 2.0, f32::INFINITY),
-                        );
-                        let mut c = ui.new_child(
-                            UiBuilder::new().id_salt((ri, ci)).max_rect(cell).layout(Layout::top_down(Align::Min)),
-                        );
-                        c.spacing_mut().item_spacing = Vec2::ZERO;
-                        if let Some(content) = r.cells.get(ci) {
-                            cx.center = align.get(ci) == Some(&blocks::Align::Center);
-                            let right = align.get(ci) == Some(&blocks::Align::Right);
-                            let weight = if r.header { 650.0 } else { 400.0 };
-                            let size = std::mem::replace(&mut cx.size, 14.0);
-                            if right {
-                                let (mut job, links) = job(cx, content, weight, cell.width());
-                                job.halign = Align::Max;
-                                c.with_layout(Layout::top_down(Align::Max), |ui| selectable(ui, cx, job, &links));
-                            } else {
-                                self.text(&mut c, cx, content, weight);
-                            }
-                            cx.size = size;
+        egui::ScrollArea::horizontal()
+            .id_salt("table")
+            .auto_shrink([true, true])
+            .show(ui, |ui| {
+                ui.vertical(|ui| {
+                    let origin = ui.cursor().min;
+                    let back = ui.painter().add(Shape::Noop);
+                    for (ri, r) in rows.iter().enumerate() {
+                        let key = std::ptr::from_ref(r) as usize;
+                        let at = ui.cursor().min;
+                        if let Some(&h) = self.nested.get(&key)
+                            && self.goto.is_none()
+                            && (at.y > cx.clip.bottom() || at.y + h < cx.clip.top())
+                        {
+                            ui.allocate_space(vec2(total, h));
+                            continue;
                         }
-                        h = h.max(c.min_rect().height());
+                        let tint = ui.painter().add(Shape::Noop);
+                        let mut h = 0.0_f32;
+                        let mut x = at.x;
+                        for (ci, w) in widths.iter().enumerate() {
+                            let cell = Rect::from_min_size(
+                                pos2(x, at.y) + PAD,
+                                vec2(w - PAD.x * 2.0, f32::INFINITY),
+                            );
+                            let mut c = ui.new_child(
+                                UiBuilder::new()
+                                    .id_salt((ri, ci))
+                                    .max_rect(cell)
+                                    .layout(Layout::top_down(Align::Min)),
+                            );
+                            c.spacing_mut().item_spacing = Vec2::ZERO;
+                            if let Some(content) = r.cells.get(ci) {
+                                cx.center = align.get(ci) == Some(&blocks::Align::Center);
+                                let right = align.get(ci) == Some(&blocks::Align::Right);
+                                let weight = if r.header { 650.0 } else { 400.0 };
+                                let size = std::mem::replace(&mut cx.size, 14.0);
+                                if right {
+                                    let (mut job, links) = job(cx, content, weight, cell.width());
+                                    job.halign = Align::Max;
+                                    c.with_layout(Layout::top_down(Align::Max), |ui| {
+                                        selectable(ui, cx, job, &links)
+                                    });
+                                } else {
+                                    self.text(&mut c, cx, content, weight);
+                                }
+                                cx.size = size;
+                            }
+                            h = h.max(c.min_rect().height());
+                            x += w;
+                        }
+                        let h = (h + PAD.y * 2.0).round();
+                        let row = Rect::from_min_size(at, vec2(total, h));
+                        ui.allocate_rect(row, Sense::hover());
+                        self.nested.insert(key, h);
+                        if r.header {
+                            let f = color(t.bg_active).gamma_multiply(0.45);
+                            ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
+                        } else if ri % 2 == 0 {
+                            let f = color(t.bg_hover).gamma_multiply(0.22);
+                            ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
+                        }
+                        if ri > 0 {
+                            ui.painter().hline(
+                                row.x_range(),
+                                row.top(),
+                                Stroke::new(1.0, paint::edge(t)),
+                            );
+                        }
+                    }
+                    let all = Rect::from_min_max(origin, pos2(origin.x + total, ui.cursor().top()));
+                    let line = Stroke::new(1.0, paint::edge(t));
+                    let mut x = origin.x;
+                    for w in &widths[..n - 1] {
                         x += w;
+                        ui.painter().vline(x, all.y_range(), line);
                     }
-                    let h = (h + PAD.y * 2.0).round();
-                    let row = Rect::from_min_size(at, vec2(total, h));
-                    ui.allocate_rect(row, Sense::hover());
-                    self.nested.insert(key, h);
-                    if r.header {
-                        let f = color(t.bg_active).gamma_multiply(0.45);
-                        ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
-                    } else if ri % 2 == 0 {
-                        let f = color(t.bg_hover).gamma_multiply(0.22);
-                        ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
-                    }
-                    if ri > 0 {
-                        ui.painter().hline(row.x_range(), row.top(), Stroke::new(1.0, paint::edge(t)));
-                    }
-                }
-                let all = Rect::from_min_max(origin, pos2(origin.x + total, ui.cursor().top()));
-                let line = Stroke::new(1.0, paint::edge(t));
-                let mut x = origin.x;
-                for w in &widths[..n - 1] {
-                    x += w;
-                    ui.painter().vline(x, all.y_range(), line);
-                }
-                ui.painter().rect_stroke(all, 6.0, line, egui::StrokeKind::Inside);
-                ui.painter().set(back, Shape::rect_filled(all, 6.0, fill(t, Glass::Card).gamma_multiply(0.5)));
+                    ui.painter()
+                        .rect_stroke(all, 6.0, line, egui::StrokeKind::Inside);
+                    ui.painter().set(
+                        back,
+                        Shape::rect_filled(all, 6.0, fill(t, Glass::Card).gamma_multiply(0.5)),
+                    );
+                });
             });
-        });
         cx.center = was;
     }
 
@@ -863,7 +972,9 @@ impl Preview {
             let (mut job, links) = job(cx, content, weight, ui.available_width());
             if cx.center {
                 job.halign = Align::Center;
-                ui.with_layout(Layout::top_down(Align::Center), |ui| selectable(ui, cx, job, &links));
+                ui.with_layout(Layout::top_down(Align::Center), |ui| {
+                    selectable(ui, cx, job, &links)
+                });
             } else {
                 selectable(ui, cx, job, &links);
             }
@@ -880,7 +991,8 @@ impl Preview {
                 .position(|i| matches!(i, Inline::Image { .. } | Inline::Break))
                 .unwrap_or(rest.len());
             if n > 0 {
-                let blank = |i: &Inline| matches!(i, Inline::Text { text, .. } if text.trim().is_empty());
+                let blank =
+                    |i: &Inline| matches!(i, Inline::Text { text, .. } if text.trim().is_empty());
                 if !rest[..n].iter().all(blank) {
                     let (job, links) = job(cx, &rest[..n], weight, avail);
                     let size = ui.fonts_mut(|f| f.layout_job(job.clone())).size();
@@ -889,7 +1001,13 @@ impl Preview {
                 rest = &rest[n..];
                 continue;
             }
-            if let Inline::Image { src, alt, width, link } = &rest[0] {
+            if let Inline::Image {
+                src,
+                alt,
+                width,
+                link,
+            } = &rest[0]
+            {
                 let p = self.picture(ui, cx, src, alt, *width, avail);
                 items.push((p.0, Piece::Picture(p.1, alt, link.as_deref(), src)));
             } else {
@@ -934,14 +1052,26 @@ impl Preview {
         match piece {
             Piece::Break => {}
             Piece::Text(job, links) => {
-                let mut c = ui.new_child(UiBuilder::new().id_salt(salt).max_rect(r.expand2(vec2(1.0, 0.0))));
+                let mut c = ui.new_child(
+                    UiBuilder::new()
+                        .id_salt(salt)
+                        .max_rect(r.expand2(vec2(1.0, 0.0))),
+                );
                 selectable(&mut c, cx, job.clone(), links);
             }
             Piece::Picture(texture, alt, link, src) => {
-                let id = ui.id().with(("picture", salt));
-                let sense = if link.is_some() { Sense::click() } else { Sense::hover() };
+                let id = ui.scope_id().with(("picture", salt));
+                let sense = if link.is_some() {
+                    Sense::click()
+                } else {
+                    Sense::hover()
+                };
                 let resp = ui.interact(r, id, sense);
-                let role = if link.is_some() { Role::Link } else { Role::Image };
+                let role = if link.is_some() {
+                    Role::Link
+                } else {
+                    Role::Image
+                };
                 resp.widget_info(|| WidgetInfo::labeled(role, true, alt));
                 match texture {
                     Some(t) => {
@@ -961,7 +1091,9 @@ impl Preview {
                     }
                 }
                 if let Some(l) = link {
-                    let resp = resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(display_link(l));
+                    let resp = resp
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .on_hover_text(display_link(l));
                     if resp.clicked() {
                         self.follow(cx, l);
                     }
@@ -993,11 +1125,13 @@ impl Preview {
         if let Some(path) = path
             && let Picture::Ready(t) = cx.images.get(ui.ctx(), &path)
         {
-            let natural = t.size_vec2();
+            let natural = t.resolution_vec2();
             let w = width.unwrap_or(natural.x).min(avail).max(1.0);
             return (vec2(w, w * natural.y / natural.x.max(1.0)), Some(t.id()));
         }
-        let g = ui.painter().layout_no_wrap(chip_label(alt, src), ui_font(12.5), Color32::WHITE);
+        let g = ui
+            .painter()
+            .layout_no_wrap(chip_label(alt, src), ui_font(12.5), Color32::WHITE);
         (vec2((g.size().x + 20.0).min(avail), 28.0), None)
     }
 }
@@ -1070,7 +1204,11 @@ fn inset(ui: &mut Ui, m: Margin, f: impl FnOnce(&mut Ui)) -> Rect {
         whole.min + vec2(m.leftf(), m.topf()),
         pos2(whole.right() - m.rightf(), f32::INFINITY),
     );
-    let mut c = ui.new_child(UiBuilder::new().max_rect(inner).layout(Layout::top_down(Align::Min)));
+    let mut c = ui.new_child(
+        UiBuilder::new()
+            .max_rect(inner)
+            .layout(Layout::top_down(Align::Min)),
+    );
     c.spacing_mut().item_spacing = Vec2::ZERO;
     c.set_width(inner.width());
     f(&mut c);
@@ -1097,7 +1235,11 @@ fn job(cx: &Cx<'_>, content: &[Inline], weight: f32, width: f32) -> (LayoutJob, 
     let lh = (cx.size * 1.7).round();
     for i in content {
         match i {
-            Inline::Text { text, style: s, link } => {
+            Inline::Text {
+                text,
+                style: s,
+                link,
+            } => {
                 let small = s.small || s.raised || s.lowered;
                 let size = if small { cx.size * 0.78 } else { cx.size };
                 let mono = s.code || s.key;
@@ -1106,7 +1248,11 @@ fn job(cx: &Cx<'_>, content: &[Inline], weight: f32, width: f32) -> (LayoutJob, 
                 } else {
                     ui_font(size)
                 };
-                let fg = if link.is_some() { color(t.accent) } else { cx.fg };
+                let fg = if link.is_some() {
+                    color(t.accent)
+                } else {
+                    cx.fg
+                };
                 let mut f = text_format(font, fg, false, s.italic);
                 let w = if s.bold { 700.0 } else { weight };
                 f.coords = egui::epaint::text::VariationCoords::new([("wght", w)]);
@@ -1119,7 +1265,8 @@ fn job(cx: &Cx<'_>, content: &[Inline], weight: f32, width: f32) -> (LayoutJob, 
                     Align::Center
                 };
                 if mono {
-                    f.background = color(t.bg_active).gamma_multiply(if t.dark { 0.55 } else { 0.8 });
+                    f.background =
+                        color(t.bg_active).gamma_multiply(if t.dark { 0.55 } else { 0.8 });
                     f.background_margin = Margin::symmetric(5, 0);
                     f.background_corner_radius = 4.into();
                     if s.key {
@@ -1205,7 +1352,14 @@ fn selectable(ui: &mut Ui, cx: &mut Cx<'_>, job: LayoutJob, links: &[Link]) {
     let (pos, galley, resp) = Label::new(job).selectable(true).layout_in_ui(ui);
     let text = galley.text().to_owned();
     resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, &text));
-    LabelSelectionState::label_text_selection(ui, &resp, pos, Arc::clone(&galley), cx.fg, Stroke::NONE);
+    LabelSelectionState::label_text_selection(
+        ui,
+        &resp,
+        pos,
+        Arc::clone(&galley),
+        cx.fg,
+        Stroke::NONE,
+    );
     for (i, l) in links.iter().enumerate() {
         let rects = link_rects(&galley, &l.chars);
         // One target per row; the first one also stands for the link when tabbing.
@@ -1218,7 +1372,8 @@ fn selectable(ui: &mut Ui, cx: &mut Cx<'_>, job: LayoutJob, links: &[Link]) {
             hot |= lr.hovered() || lr.has_focus();
             if lr.has_focus() {
                 let ring = Stroke::new(1.0, color(cx.theme.accent));
-                ui.painter().rect_stroke(rect.expand(2.0), 3.0, ring, egui::StrokeKind::Outside);
+                ui.painter()
+                    .rect_stroke(rect.expand(2.0), 3.0, ring, egui::StrokeKind::Outside);
             }
             let lr = lr
                 .on_hover_cursor(CursorIcon::PointingHand)
@@ -1231,7 +1386,8 @@ fn selectable(ui: &mut Ui, cx: &mut Cx<'_>, job: LayoutJob, links: &[Link]) {
             for rect in rects {
                 let rect = rect.translate(pos.to_vec2());
                 let line = Stroke::new(1.0, color(cx.theme.accent));
-                ui.painter().hline(rect.x_range(), rect.center().y + cx.size * 0.55, line);
+                ui.painter()
+                    .hline(rect.x_range(), rect.center().y + cx.size * 0.55, line);
             }
         }
     }
@@ -1240,7 +1396,9 @@ fn selectable(ui: &mut Ui, cx: &mut Cx<'_>, job: LayoutJob, links: &[Link]) {
 /// What to show about where a link goes. The real address, not the text of the link,
 /// because the two differing is how people get tricked.
 fn display_link(href: &str) -> String {
-    let s = href.strip_prefix('#').map_or(href, |a| a.strip_prefix(ID_PREFIX).unwrap_or(a));
+    let s = href
+        .strip_prefix('#')
+        .map_or(href, |a| a.strip_prefix(ID_PREFIX).unwrap_or(a));
     let mut out: String = s.chars().take(200).collect();
     if out.len() < s.len() {
         out.push('…');
@@ -1259,7 +1417,10 @@ fn link_rects(g: &Galley, chars: &Range<usize>) -> Vec<Rect> {
             let a = row.glyphs[from - at].pos.x;
             let b = row.glyphs[to - at - 1].max_x();
             let r = row.rect();
-            out.push(Rect::from_x_y_ranges(row.pos.x + a..=row.pos.x + b, r.y_range()));
+            out.push(Rect::from_x_y_ranges(
+                row.pos.x + a..=row.pos.x + b,
+                r.y_range(),
+            ));
         }
         at += n + usize::from(row.ends_with_newline);
     }
@@ -1268,7 +1429,14 @@ fn link_rects(g: &Galley, chars: &Range<usize>) -> Vec<Rect> {
 
 /// Shares the width out: columns that fit keep their natural width, the rest divide what
 /// is left in proportion. The last element records the width this was made for.
-fn column_widths(ui: &Ui, cx: &mut Cx<'_>, n: usize, rows: &[Row], avail: f32, pad: f32) -> Vec<f32> {
+fn column_widths(
+    ui: &Ui,
+    cx: &mut Cx<'_>,
+    n: usize,
+    rows: &[Row],
+    avail: f32,
+    pad: f32,
+) -> Vec<f32> {
     let size = std::mem::replace(&mut cx.size, 14.0);
     let mut want = vec![40.0_f32; n];
     // Measuring every row of an enormous table isn't worth it; a sample gives good widths.

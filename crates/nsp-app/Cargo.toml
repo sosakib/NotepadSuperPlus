@@ -10,14 +10,18 @@ repository.workspace = true
 [dependencies]
 dirs = "7.0.0"
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "system_fonts", "persistence"] }
+fontique = "0.13"
 image = "0.25.10"
 interprocess = "2.4.11"
 nsp-core = { version = "2.0.0", path = "../nsp-core" }
 pollster = "1.0.3"
+regex = "1.13.2"
 rfd = "0.18.0"
+ropey = "1.6.1"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 webbrowser = "1.2.8"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.1", features = ["wgpu", "snapshot"] }
+tempfile = "3.27.0"

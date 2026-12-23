@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/nsp-core", "crates/nsp-app"]
+members = ["crates/nsp-core", "crates/nsp-app", "tools/icons"]
+default-members = ["crates/nsp-core", "crates/nsp-app"]
 
 [workspace.package]
 version = "2.0.0"

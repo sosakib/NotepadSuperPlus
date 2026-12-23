@@ -100,7 +100,12 @@ impl Heights {
             .iter()
             .enumerate()
             .map(|(i, &l)| {
-                self.estimate(l) | if hidden.get(i) == Some(&true) { HIDDEN } else { 0 }
+                self.estimate(l)
+                    | if hidden.get(i) == Some(&true) {
+                        HIDDEN
+                    } else {
+                        0
+                    }
             })
             .collect();
         self.resum(0);
@@ -134,8 +139,7 @@ impl Heights {
         let slot = &mut self.rows[line];
         let new = rows | (*slot & HIDDEN);
         if *slot != new {
-            self.chunks[line / CHUNK] =
-                self.chunks[line / CHUNK] + shown(new) - shown(*slot);
+            self.chunks[line / CHUNK] = self.chunks[line / CHUNK] + shown(new) - shown(*slot);
             *slot = new;
         }
     }
@@ -152,7 +156,11 @@ impl Heights {
     fn before(&self, line: usize) -> u64 {
         let c = line / CHUNK;
         self.chunks[..c].iter().sum::<u64>()
-            + self.rows[c * CHUNK..line].iter().copied().map(shown).sum::<u64>()
+            + self.rows[c * CHUNK..line]
+                .iter()
+                .copied()
+                .map(shown)
+                .sum::<u64>()
     }
 
     /// The line that contains row `row` and the rows left inside it.
@@ -329,7 +337,11 @@ impl EditorView {
 
     /// The source line at the top of the view, starting at 0, with a fraction.
     pub fn top_line(&self) -> f32 {
-        let rows = self.heights.rows.get(self.top).map_or(1, |r| shown(*r).max(1));
+        let rows = self
+            .heights
+            .rows
+            .get(self.top)
+            .map_or(1, |r| shown(*r).max(1));
         self.top as f32 + (self.offset / (rows as f32 * self.row_height)).clamp(0.0, 1.0)
     }
 
@@ -508,7 +520,10 @@ impl EditorView {
                 if self.top >= old.end {
                     self.top = shift(self.top);
                 } else if self.top > d.first {
-                    self.top = (d.first + d.new).saturating_sub(1).max(d.first).min(self.top);
+                    self.top = (d.first + d.new)
+                        .saturating_sub(1)
+                        .max(d.first)
+                        .min(self.top);
                 }
             }
         }
@@ -847,8 +862,7 @@ impl EditorView {
             if self.offset < h {
                 break;
             }
-            let Some(next) =
-                (self.top + 1..buf.len_lines()).find(|&l| !self.heights.hidden(l))
+            let Some(next) = (self.top + 1..buf.len_lines()).find(|&l| !self.heights.hidden(l))
             else {
                 break;
             };
@@ -880,9 +894,7 @@ impl EditorView {
         let (line, rest) = self.heights.at(row);
         self.top = line;
         self.offset = (y - self.heights.before(line) as f64 * f64::from(self.row_height)) as f32;
-        self.offset = self
-            .offset
-            .clamp(0.0, (rest + 1) as f32 * self.row_height);
+        self.offset = self.offset.clamp(0.0, (rest + 1) as f32 * self.row_height);
     }
 
     fn do_reveal(&mut self, ui: &Ui, buf: &Buffer, how: Reveal) {
@@ -1163,10 +1175,8 @@ impl EditorView {
         let response = ui.interact(rect, id, Sense::click_and_drag());
         let digits = buf.len_lines().max(100).ilog10() as f32 + 1.0;
         let number_width = digits * self.char_width;
-        let gutter = Rect::from_min_size(
-            rect.min,
-            vec2((number_width + 34.0).round(), rect.height()),
-        );
+        let gutter =
+            Rect::from_min_size(rect.min, vec2((number_width + 34.0).round(), rect.height()));
         let text = Rect::from_min_max(
             pos2(gutter.right() + 4.0, rect.top()),
             pos2(rect.right() - SCROLLBAR, rect.bottom()),
@@ -1340,9 +1350,7 @@ impl EditorView {
             };
             let spot = self.spot_at(ui, buf, text, p);
             if gutter.contains(p) {
-                if p.x > gutter.right() - 18.0
-                    && self.folds.iter().any(|f| f.start == spot.line)
-                {
+                if p.x > gutter.right() - 18.0 && self.folds.iter().any(|f| f.start == spot.line) {
                     if !self.folded.remove(&spot.line) {
                         self.folded.insert(spot.line);
                     }
@@ -1405,7 +1413,11 @@ impl EditorView {
                 let spot = self.spot_at(ui, buf, text, p);
                 let at = self.position_at(ui, buf, spot);
                 if moving {
-                    let copy = if ui.ctx().os().is_mac() { m.alt } else { m.ctrl };
+                    let copy = if ui.ctx().os().is_mac() {
+                        m.alt
+                    } else {
+                        m.ctrl
+                    };
                     buf.drag_selection(at, copy);
                 } else {
                     buf.select_one(Selection::caret(at));
@@ -1528,8 +1540,8 @@ impl EditorView {
             Some(Drag::Rectangle { from, top }) => {
                 let (from, top) = (*from, *top);
                 // Undo the scrolling that has happened since the drag began.
-                let shift = (self.heights.before(self.top) as f64
-                    - self.heights.before(top) as f64) as f32
+                let shift = (self.heights.before(self.top) as f64 - self.heights.before(top) as f64)
+                    as f32
                     * self.row_height
                     + self.offset;
                 let start = pos2(from.x - self.scroll_x, from.y - shift);
@@ -1619,8 +1631,15 @@ impl EditorView {
     ) {
         let t = look.theme;
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 0.0, crate::paint::fill(t, crate::paint::Glass::Editor));
-        let clip = Rect::from_min_max(pos2(gutter.right(), rect.top()), pos2(text.right(), rect.bottom()));
+        painter.rect_filled(
+            rect,
+            0.0,
+            crate::paint::fill(t, crate::paint::Glass::Editor),
+        );
+        let clip = Rect::from_min_max(
+            pos2(gutter.right(), rect.top()),
+            pos2(text.right(), rect.bottom()),
+        );
         let inner = painter.with_clip_rect(clip.intersect(ui.clip_rect()));
         let focused = response.has_focus();
         let sels = buf.selections();
@@ -1677,7 +1696,17 @@ impl EditorView {
                 if s.start() <= end && s.end() > start {
                     let strength = if focused { 1.0 } else { 0.6 };
                     let fill = color(t.selection).gamma_multiply(strength);
-                    self.fill(ui, &inner, buf, line, s.range(), y, text, fill, s.end() > end);
+                    self.fill(
+                        ui,
+                        &inner,
+                        buf,
+                        line,
+                        s.range(),
+                        y,
+                        text,
+                        fill,
+                        s.end() > end,
+                    );
                 }
             }
             if let Some((a, b)) = brackets {
@@ -1699,7 +1728,11 @@ impl EditorView {
                 if self.folded.contains(&line) {
                     let end = g.rows.last().map_or(0.0, |r| r.rect().right());
                     let at = pos2(x + end + 8.0, bottom - rh + 3.0);
-                    let g = painter.layout_no_wrap("•••".into(), number_font.clone(), color(t.fg_muted));
+                    let g = painter.layout_no_wrap(
+                        "•••".into(),
+                        number_font.clone(),
+                        color(t.fg_muted),
+                    );
                     let pill = Rect::from_min_size(at, vec2(g.size().x + 10.0, rh - 6.0));
                     inner.rect_filled(pill, 4.0, color(t.bg_raised));
                     inner.galley(pill.center() - g.size() / 2.0, g, color(t.fg_muted));
@@ -1713,7 +1746,16 @@ impl EditorView {
                     carets.push((*s == primary, Rect::from_min_size(at, vec2(2.0, rh))));
                 }
             }
-            self.paint_gutter(ui, &painter, look, &number_font, gutter, line, y, line == caret_line);
+            self.paint_gutter(
+                ui,
+                &painter,
+                look,
+                &number_font,
+                gutter,
+                line,
+                y,
+                line == caret_line,
+            );
             y = bottom;
             last = line + 1;
             line += 1;
@@ -1731,7 +1773,9 @@ impl EditorView {
             let at = self.position_at(ui, buf, spot);
             let (l, c) = buf.line_col(at);
             let (row, cx) = self.place(ui, buf, l, c);
-            let above: f32 = (self.top..l).map(|l| shown(self.heights.rows[l]) as f32).sum();
+            let above: f32 = (self.top..l)
+                .map(|l| shown(self.heights.rows[l]) as f32)
+                .sum();
             let top = text.top() - self.offset + (above + row as f32) * rh;
             let r = Rect::from_min_size(pos2(text.left() - self.scroll_x + cx, top), vec2(2.0, rh));
             inner.rect_filled(r, 0.0, color(t.accent));
@@ -1861,11 +1905,20 @@ impl EditorView {
         if !self.preedit.is_empty() {
             // Drawn over the text: it isn't part of the document until it is accepted.
             let font = FontId::new(look.size, look.font.clone());
-            let g = painter.layout_no_wrap(self.preedit.clone(), font, color(look.theme.fg_primary));
+            let g =
+                painter.layout_no_wrap(self.preedit.clone(), font, color(look.theme.fg_primary));
             let r = Rect::from_min_size(at.min, vec2(g.size().x + 2.0, at.height()));
             painter.rect_filled(r, 0.0, color(look.theme.bg_raised));
-            painter.hline(r.x_range(), r.bottom() - 2.0, Stroke::new(1.0, color(look.theme.accent)));
-            painter.galley(pos2(r.left(), r.center().y - g.size().y / 2.0), g, Color32::PLACEHOLDER);
+            painter.hline(
+                r.x_range(),
+                r.bottom() - 2.0,
+                Stroke::new(1.0, color(look.theme.accent)),
+            );
+            painter.galley(
+                pos2(r.left(), r.center().y - g.size().y / 2.0),
+                g,
+                Color32::PLACEHOLDER,
+            );
         }
         if ui.memory(|m| m.owns_ime_events(id)) && look.editable {
             ui.output_mut(|o| {
@@ -1985,8 +2038,18 @@ pub fn scrollbar(
     vertical: bool,
 ) -> Option<f64> {
     let r = ui.interact(rect, id, Sense::click_and_drag());
-    let along = |p: Pos2| f64::from(if vertical { p.y - rect.top() } else { p.x - rect.left() });
-    let length = f64::from(if vertical { rect.height() } else { rect.width() });
+    let along = |p: Pos2| {
+        f64::from(if vertical {
+            p.y - rect.top()
+        } else {
+            p.x - rect.left()
+        })
+    };
+    let length = f64::from(if vertical {
+        rect.height()
+    } else {
+        rect.width()
+    });
     let thumb = (length * size).clamp(24.0_f64.min(length), length);
     let travel = (length - thumb).max(1.0);
     let scale = (1.0 - size).max(f64::EPSILON);
@@ -1998,7 +2061,11 @@ pub fn scrollbar(
         let grab = id.with("grab");
         if ui.input(|i| i.pointer.primary_pressed()) {
             let inside = (start..=start + thumb).contains(&along(p));
-            let offset = if inside { along(p) - start } else { thumb / 2.0 };
+            let offset = if inside {
+                along(p) - start
+            } else {
+                thumb / 2.0
+            };
             ui.data_mut(|d| d.insert_temp(grab, offset));
         }
         let offset = ui.data(|d| d.get_temp(grab)).unwrap_or(thumb / 2.0);
