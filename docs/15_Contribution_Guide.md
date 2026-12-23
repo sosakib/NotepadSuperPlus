@@ -12,20 +12,17 @@ Code, docs, themes, GFM-conformance fixtures, translations (post-i18n), triage, 
 
 ## 2. Development setup
 
-Prereqs: Node ≥ 20 + pnpm ≥ 9, Rust stable (pinned by `rust-toolchain.toml`), platform webview deps (Linux: `libwebkit2gtk-4.1-dev` etc. — exact list in `docs/BUILD.md` per distro; Windows: WebView2 runtime, usually present; macOS: Xcode CLT).
+Prereqs: Rust, in the version that `rust-toolchain.toml` names (`rustup` fetches it by itself). On Linux also a few system libraries, listed in [BUILD.md](BUILD.md).
 
 ```bash
-git clone https://github.com/<org>/notepad-super-plus
-cd notepad-super-plus
-pnpm install
-pnpm tauri dev        # run app (hot-reload frontend, rebuild rust on change)
-pnpm test             # TS unit + conformance
-cargo test --workspace
-pnpm lint && pnpm typecheck
-pnpm tauri build      # local production build
+git clone https://github.com/sosakib/NotepadSuperPlus
+cd NotepadSuperPlus
+cargo run                                              # start the app
+cargo test --workspace                                 # every test, the window included
+cargo fmt && cargo clippy --workspace --all-targets    # what CI checks first
 ```
 
-First-run troubleshooting lives in `docs/BUILD.md` (kept honest by a CI job that builds on a clean container using only that document's steps).
+First-run troubleshooting lives in [BUILD.md](BUILD.md).
 
 ## 3. Finding work
 
@@ -37,7 +34,7 @@ First-run troubleshooting lives in `docs/BUILD.md` (kept honest by a CI job that
 ## 4. Contribution rules (the short version)
 
 1. Non-trivial change → issue first; feature-shaped change → check [00] §6 non-goals before investing.
-2. Follow [13] standards; CI enforces most of it — run `pnpm lint && pnpm test` before pushing.
+2. Follow [13] standards; CI enforces most of it — run `cargo fmt`, `cargo clippy --workspace --all-targets` and `cargo test --workspace` before pushing.
 3. Tests accompany behavior changes; bug fixes include a regression test.
 4. Keep PRs single-purpose and reviewable (< ~400 lines guideline).
 5. Docs are code: user-visible changes update the relevant `/docs` page and settings/keymap references in the same PR.

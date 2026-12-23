@@ -279,6 +279,8 @@ pub struct NspApp {
     settled: bool,
     first_start: bool,
     bench: Option<(Instant, PathBuf)>,
+    /// When the parts of the start were over, for the same purpose.
+    phases: String,
 }
 
 /// The picture in the title bar and on the start page.
@@ -307,6 +309,9 @@ fn short(path: &Path) -> String {
 
 impl NspApp {
     pub fn new(ctx: &Context, opts: Options) -> Self {
+        let window = opts.bench.as_ref().map_or(String::new(), |(start, _)| {
+            format!(" window {}", start.elapsed().as_millis())
+        });
         let (tx, rx) = channel();
         let bus = Bus {
             tx,
@@ -413,6 +418,7 @@ impl NspApp {
             settled: false,
             first_start: opts.first_start,
             bench: opts.bench,
+            phases: window,
             bus,
         };
         app.restore(session, opts.paths, first);
@@ -1895,14 +1901,22 @@ impl NspApp {
     /// With files to open, the app is ready when their text is on the screen. The frame
     /// after that one is the first moment at which this is certain.
     fn note_startup(&mut self) {
-        if !self.settled || self.bench.is_none() {
+        let Some((start, _)) = &self.bench else {
+            return;
+        };
+        if self.ctx.cumulative_frame_nr() == 0 {
+            self.phases += &format!(" first frame {}", start.elapsed().as_millis());
+        }
+        if !self.settled {
             return;
         }
         if self.ctx.cumulative_frame_nr() < 2 {
             self.ctx.request_repaint();
         } else if let Some((start, out)) = self.bench.take()
-            && let Err(e) =
-                std::fs::write(&out, format!("{:.1}", start.elapsed().as_secs_f64() * 1e3))
+            && let Err(e) = std::fs::write(
+                &out,
+                format!("{:.1}{}", start.elapsed().as_secs_f64() * 1e3, self.phases),
+            )
         {
             tracing::warn!("couldn't write the startup time: {e}");
         }

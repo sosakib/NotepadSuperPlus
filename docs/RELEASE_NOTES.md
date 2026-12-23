@@ -3,8 +3,8 @@
 **A new program with a new look, for Windows, macOS and Linux.** MIT licensed.
 
 Version 1 was a web page in a window. Version 2 is written in Rust from top to bottom and draws
-its own interface. It starts faster, needs far less memory, and handles files that version 1
-couldn't.
+its own interface. It stays quick in files of a hundred megabytes, and uses no processor time
+while you don't touch it.
 
 ## New
 

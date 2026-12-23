@@ -119,6 +119,8 @@ fn main() -> ExitCode {
         viewport: window,
         centered: first_start,
         persistence_path: Some(place),
+        #[cfg(any(windows, target_os = "macos"))]
+        wgpu_options: graphics(),
         ..Default::default()
     };
     let opts = Options {
@@ -143,6 +145,32 @@ fn main() -> ExitCode {
                 .show();
             ExitCode::FAILURE
         }
+    }
+}
+
+/// The defaults suit games: every driver is loaded at the start, and memory is reserved in
+/// large blocks. An editor draws little and should open quickly.
+#[cfg(any(windows, target_os = "macos"))]
+fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
+    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetupCreateNew};
+    use eframe::wgpu;
+    use std::sync::Arc;
+
+    let mut setup = WgpuSetupCreateNew::without_display_handle();
+    // Both are part of the system, on every version of it that can run the app.
+    // WGPU_BACKEND picks another one if a driver has a fault.
+    setup.instance_descriptor.backends =
+        wgpu::Backends::from_env().unwrap_or(wgpu::Backends::DX12 | wgpu::Backends::METAL);
+    setup.power_preference =
+        wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::LowPower);
+    let describe = setup.device_descriptor;
+    setup.device_descriptor = Arc::new(move |adapter| wgpu::DeviceDescriptor {
+        memory_hints: wgpu::MemoryHints::MemoryUsage,
+        ..describe(adapter)
+    });
+    WgpuConfiguration {
+        wgpu_setup: setup.into(),
+        ..Default::default()
     }
 }
 

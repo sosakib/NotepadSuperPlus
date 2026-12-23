@@ -22,6 +22,7 @@ function Measure-App($name, $exe) {
         while (-not (Test-Path $marker) -and $clock.ElapsedMilliseconds -lt 30000) { Start-Sleep -Milliseconds 2 }
         $clock.ElapsedMilliseconds
         if ($i -eq 8) {
+            $script:phases = Get-Content $marker -Raw
             Start-Sleep 4
             # Version 1 runs its page in processes of the web view.
             $all = Get-CimInstance Win32_Process
@@ -38,7 +39,7 @@ function Measure-App($name, $exe) {
     # The first start fills the caches of the system.
     $sorted = $times | Select-Object -Skip 1 | Sort-Object
     $size = (Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
-    $line = "{0}: ready in {1} ms (of {2}), {3:n0} MB of memory in {4} processes, {5:n1} MB installed" -f $name, $sorted[3], ($times -join " "), $memory, $processes, $size
+    $line = "{0}: ready in {1} ms (of {2}), {3:n0} MB of memory in {4} processes, {5:n1} MB installed; its own clock: {6}" -f $name, $sorted[3], ($times -join " "), $memory, $processes, $size, $phases
     Write-Host $line
     Add-Content (Join-Path $out "windows-measured.txt") $line
 }
