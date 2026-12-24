@@ -39,10 +39,22 @@ screencapture -x "$out/macos.png" || true
 open -a "$app" README.md
 arrived README.md
 
-osascript -e 'tell application id "app.notepadsuperplus" to quit' || true
-for _ in $(seq 50); do
-    pgrep -x notepad-super-plus > /dev/null || { echo "The Mac package works."; exit 0; }
-    sleep 0.2
-done
-echo "it did not quit"
-exit 1
+quits() {
+    osascript -e 'tell application id "app.notepadsuperplus" to quit' || true
+    for _ in $(seq 50); do
+        pgrep -x notepad-super-plus > /dev/null || return 0
+        sleep 0.2
+    done
+    echo "it did not quit"
+    return 1
+}
+quits
+
+# Real glass, drawn with Metal whatever the machine is.
+echo 'theme = "liquid-glass"' > "$data/config.toml"
+NSP_GLASS=on NSP_LOG=info "$app/Contents/MacOS/notepad-super-plus" packaging/demo.md 2> "$out/macos-glass-log.txt" &
+sleep 6
+screencapture -x "$out/macos-glass.png" || true
+kill -0 $! || { echo "it closed with real glass"; cat "$out/macos-glass-log.txt"; exit 1; }
+quits
+echo "The Mac package works."
