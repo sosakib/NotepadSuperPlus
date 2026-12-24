@@ -179,6 +179,15 @@ pub fn page(
     ));
 }
 
+/// How far a [`page`] stops before its edge. Its corners end in steps of whole pixels, so a
+/// smooth line fills the rest.
+pub const PAGE_EDGE: f32 = 0.75;
+
+pub fn page_edge(p: &Painter, area: Rect, radius: f32, t: &Theme) {
+    let line = Stroke::new(PAGE_EDGE * 2.0, color(t.bg_app));
+    p.rect_stroke(area, radius, line, StrokeKind::Inside);
+}
+
 /// A part of the light in a window.
 struct Part {
     rect: Rect,

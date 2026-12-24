@@ -85,6 +85,9 @@ impl NspApp {
                 fade[0] = 0.0;
             }
             paint::scroll_edges(ui.painter(), z.page.shrink(0.5), step::SHEET, fade, t);
+            if !self.shows_desktop() {
+                paint::page_edge(ui.painter(), z.page, step::SHEET, t);
+            }
             paint::rim(ui.painter(), z.page, step::SHEET, t, 0.9);
         }
 
@@ -600,6 +603,7 @@ impl NspApp {
         let p = ui.painter();
         if self.theme.liquid && !self.shows_desktop() {
             let window = ui.ctx().content_rect();
+            let r = r.intersect(page.shrink(paint::PAGE_EDGE));
             paint::page(p, r, window, corners, fill, self.theme);
         } else {
             p.rect_filled(r, corners, fill);

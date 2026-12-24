@@ -5,7 +5,7 @@ use crate::icons;
 use crate::motion;
 use crate::paint::{self, Glass};
 use crate::style::{self, color, step, ui_font};
-use crate::widgets::{self, Row, elided, line_at, menu};
+use crate::widgets::{self, Row, elided, focus_ring, line_at, menu};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Id, Popup, Rect, RectAlign, Role, Sense, Stroke, Ui, Vec2,
     WidgetInfo, pos2, vec2,
@@ -46,6 +46,7 @@ impl NspApp {
             }
             line_at(&p, b.left() + 5.0, y, g);
             if click {
+                focus_ring(ui, &resp, b, step::CHIP, t);
                 resp.on_hover_cursor(CursorIcon::PointingHand)
             } else {
                 resp
