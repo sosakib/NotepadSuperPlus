@@ -9,6 +9,7 @@
 Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 
 [![CI](https://github.com/sosakib/NotepadSuperPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/sosakib/NotepadSuperPlus/actions/workflows/ci.yml)
+[![Newest release](https://img.shields.io/github/v/release/sosakib/NotepadSuperPlus?label=release&color=a42bb0)](https://github.com/sosakib/NotepadSuperPlus/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ec3a7d.svg)](LICENSE)
 [![Made with Rust](https://img.shields.io/badge/made%20with-Rust-ff6b4a.svg)](docs/22_Rust_Rewrite.md)
 
@@ -21,11 +22,6 @@ Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 <img src="assets/screenshots/themes/miami-sunset.webp" alt="A travel plan in Markdown on the left and its preview on the right, on a dark background that glows orange and violet" width="900">
 
 </div>
-
-> [!NOTE]
-> **Version 2 is ready in the source, and its packages come with the next release.** The newest
-> download today is 1.0.1, for Windows only and with the old look. To use version 2 now,
-> [build it](#build-it). With Rust installed, that is one command.
 
 ## Why
 
