@@ -7,7 +7,7 @@ use crate::icons;
 use crate::motion;
 use crate::paint::{self, Glass};
 use crate::style::{self, color, step};
-use crate::widgets::{MAC, Row, elided, focus_ring, icon_at, line_at, menu};
+use crate::widgets::{MAC, Row, elided, focus_ring, icon_at, keys_at, line_at, menu};
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Popup, Rect, RectAlign, Role, Sense, Ui, Vec2, ViewportCommand,
     WidgetInfo, pos2, vec2,
@@ -22,7 +22,7 @@ impl NspApp {
         ui: &mut Ui,
         r: Rect,
         frame: &eframe::Frame,
-        bars: &mut Vec<(Rect, f32)>,
+        bars: &mut Vec<(Rect, f32, Glass)>,
     ) {
         let t = self.theme;
         let ctx = ui.ctx().clone();
@@ -37,7 +37,7 @@ impl NspApp {
         let y = r.center().y;
         let capsule = |from: f32, to: f32| {
             let c = Rect::from_x_y_ranges(from..=to, y - 18.0..=y + 18.0);
-            (c, c.height() / 2.0)
+            (c, c.height() / 2.0, Glass::Bar)
         };
 
         let mut right = r.right();
@@ -51,18 +51,18 @@ impl NspApp {
         } else {
             right -= if t.liquid { 14.0 } else { 10.0 };
         }
-        let end = right;
+        // The document can only be shown in another way if it is one that has a preview.
+        let modes = self.current().is_some_and(Doc::is_markdown);
         for (c, name, id) in [
             (icons::ELLIPSIS, "More", None),
             (icons::SHARE, "Export document", Some(CommandId::Export)),
-            (
-                icons::SEARCH,
-                "Go to file or command",
-                Some(CommandId::GoToFile),
-            ),
         ] {
-            let b = Rect::from_center_size(pos2(right - 15.0, y), Vec2::splat(30.0));
-            right -= 33.0;
+            let (size, step) = if t.liquid { (36.0, 44.0) } else { (32.0, 36.0) };
+            let b = Rect::from_center_size(pos2(right - size / 2.0, y), Vec2::splat(size));
+            right -= step;
+            if t.liquid {
+                bars.push((b, size / 2.0, Glass::Bar));
+            }
             let resp = icon_at(ui, t, b, Id::unique(name), c, name, false);
             match id {
                 Some(id) if resp.clicked() => self.run(id),
@@ -70,9 +70,18 @@ impl NspApp {
                 None => self.more_menu(&resp),
             }
         }
+        // Finding something is what a header is used for most, so it is a field that says so.
+        // Where there is no room for it, the icon stays.
+        let roomy = r.width() > if modes { 1000.0 } else { 720.0 };
+        let h = if t.liquid { 36.0 } else { 32.0 };
+        let w = if roomy { 216.0 } else { h };
+        let find = Rect::from_min_max(pos2(right - w, y - h / 2.0), pos2(right, y + h / 2.0));
+        right = find.left() - 8.0;
         if t.liquid {
-            bars.push(capsule(right - 1.0, end + 4.0));
-            right -= 6.0;
+            bars.push((find, h / 2.0, Glass::Bar));
+        }
+        if self.search_pill(ui, find, roomy) {
+            self.run(CommandId::GoToFile);
         }
 
         let mut left = r.left() + if t.liquid { 16.0 } else { 12.0 };
@@ -85,8 +94,6 @@ impl NspApp {
             let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
             left += if full { 0.0 } else { 72.0 };
         }
-        // The document can only be shown in another way if it is one that has a preview.
-        let modes = self.current().is_some_and(Doc::is_markdown);
         let total: f32 = MODES.iter().map(|m| m.2).sum::<f32>() + 6.0;
         let middle = (r.center().x - total / 2.0).min(right - total - 8.0);
         let most = if modes { middle } else { right } - 14.0;
@@ -102,6 +109,41 @@ impl NspApp {
             }
             self.mode_switch(ui, shell);
         }
+    }
+
+    /// Looks for a file or a command. Returns whether it was pressed.
+    fn search_pill(&self, ui: &Ui, b: Rect, wide: bool) -> bool {
+        let t = self.theme;
+        let name = "Go to file or command";
+        if !wide {
+            return icon_at(ui, t, b, Id::unique(name), icons::SEARCH, name, false).clicked();
+        }
+        let p = ui.painter();
+        let resp = ui.interact(b, Id::unique(name), Sense::click());
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
+        let round = b.height() / 2.0;
+        if t.liquid {
+            p.rect_filled(b, round, paint::lift(t, 0.4 * hot));
+        } else {
+            paint::control(p, b, round, t, hot);
+        }
+        let y = b.center().y;
+        let fg = style::mix(t.fg_secondary, t.fg_primary, hot);
+        paint::icon(p, pos2(b.left() + 19.0, y), icons::SEARCH, 16.0, fg);
+        let mut end = b.right() - 8.0;
+        if let Some(c) = CommandId::GoToFile.info().chord {
+            end -= keys_at(p, t, end, y, c);
+        }
+        let x = b.left() + 34.0;
+        line_at(
+            p,
+            x,
+            y,
+            elided(p, "Go to file", step::BODY, 450.0, fg, end - x - 8.0),
+        );
+        focus_ring(ui, &resp, b, round, t);
+        resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
     }
 
     /// The logo and the way to the document. Pressing it looks for another one.
@@ -142,12 +184,12 @@ impl NspApp {
         let resp = ui.interact(b, Id::unique("place"), Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Go to file"));
         let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
-        p.rect_filled(b, step::CONTROL, paint::lift(t, 0.5 * hot));
+        p.rect_filled(b, b.height() / 2.0, paint::lift(t, 0.5 * hot));
         if full {
             x += line_at(&p, x, y, way);
         }
         line_at(&p, x, y, title);
-        focus_ring(ui, &resp, b, step::CONTROL, t);
+        focus_ring(ui, &resp, b, b.height() / 2.0, t);
         let path = d
             .path
             .as_ref()
@@ -214,7 +256,7 @@ impl NspApp {
     fn mode_switch(&mut self, ui: &Ui, shell: Rect) {
         let t = self.theme;
         let p = ui.painter();
-        let round = if t.liquid { 16.0 } else { step::CONTROL + 2.0 };
+        let round = shell.height() / 2.0;
         if !t.liquid {
             paint::card(p, shell, round, t, Glass::Card);
         }
@@ -232,7 +274,7 @@ impl NspApp {
             let width = motion::follow(ctx, Id::unique("mode width"), b.width(), motion::MENU);
             let pill = Rect::from_min_size(pos2(from, b.top()), vec2(width, b.height()));
             paint::halo(p, pill, round - 3.0, t, 0.4);
-            paint::accent(p, pill, round - 3.0, t, 0.0);
+            paint::solid(p, pill, round - 3.0, t, 0.0);
         }
         for (m, name, b) in places {
             let on = shown == m;
@@ -240,11 +282,11 @@ impl NspApp {
             resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
             let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
             let fg = if on {
-                color(t.gradient_fg)
+                paint::on_solid(t)
             } else {
                 style::mix(t.fg_secondary, t.fg_primary, hot)
             };
-            let weight = if on { 650.0 } else { 500.0 };
+            let weight = if on { 600.0 } else { 500.0 };
             let g = p.layout_job(style::rich(name, step::BODY, weight, fg));
             p.galley(b.center() - g.size() / 2.0, g, fg);
             focus_ring(ui, &resp, b, round - 3.0, t);
@@ -296,9 +338,9 @@ impl NspApp {
 }
 
 const MODES: [(ViewMode, &str, f32); 3] = [
-    (ViewMode::Source, "Source", 68.0),
-    (ViewMode::Preview, "Preview", 72.0),
-    (ViewMode::Split, "Split", 54.0),
+    (ViewMode::Source, "Source", 74.0),
+    (ViewMode::Preview, "Preview", 80.0),
+    (ViewMode::Split, "Split", 62.0),
 ];
 
 /// Commands a new group of the menu begins with.

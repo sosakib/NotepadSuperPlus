@@ -16,9 +16,11 @@ pub const MAC: bool = cfg!(target_os = "macos");
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
+    /// The one thing most people come to a view for. At most one in each.
     Primary,
-    Secondary,
-    Ghost,
+    /// Everything else: clear glass that lets the strong one lead.
+    Glass,
+    /// Throws something away.
     Danger,
 }
 
@@ -74,47 +76,74 @@ pub fn focus_ring(ui: &Ui, r: &Response, rect: Rect, radius: f32, t: &Theme) {
     }
 }
 
+/// A button with a word on it. Everything one presses is a pill or a circle, everything one
+/// reads stands on a rounded rectangle, so the two can be told apart without colour.
 pub fn button(ui: &mut Ui, t: &Theme, icon: Option<char>, text: &str, kind: Kind) -> Response {
-    let fg = match kind {
-        Kind::Primary => t.gradient_fg,
-        Kind::Secondary => t.accent,
-        Kind::Ghost => t.fg_primary,
-        Kind::Danger => t.danger,
-    };
-    let fg = if ui.is_enabled() {
-        color(fg)
+    button_of(ui, t, icon, text, kind, step::PRESS)
+}
+
+/// The width [`button_of`] will take.
+pub fn button_width(p: &Painter, icon: Option<char>, text: &str, height: f32) -> f32 {
+    let g = p.layout_job(style::rich(text, step::BODY, 580.0, Color32::PLACEHOLDER));
+    // An icon carries less weight than a letter, so its side needs a little less room.
+    let sides = if icon.is_some() {
+        height * 0.94 + 24.0
     } else {
-        color(t.fg_muted)
+        height
     };
-    let g = ui
-        .painter()
-        .layout_job(style::rich(text, step::BODY, 600.0, fg));
-    let lead = if icon.is_some() { 22.0 } else { 0.0 };
-    let size = vec2(g.size().x + lead + 28.0, step::PRESS);
+    (g.size().x + sides).ceil()
+}
+
+/// The same in another height.
+pub fn button_of(
+    ui: &mut Ui,
+    t: &Theme,
+    icon: Option<char>,
+    text: &str,
+    kind: Kind,
+    height: f32,
+) -> Response {
+    let enabled = ui.is_enabled();
+    let strong = kind == Kind::Primary && enabled;
+    let fg = match kind {
+        _ if !enabled => color(t.fg_muted),
+        Kind::Primary => paint::on_solid(t),
+        Kind::Glass => color(t.fg_primary),
+        Kind::Danger => color(t.danger),
+    };
+    let size = vec2(button_width(ui.painter(), icon, text, height), height);
     let (rect, r) = ui.allocate_exact_size(size, Sense::click());
-    r.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    r.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, text));
     let down = r.is_pointer_button_down_on();
     let hot = ui.ctx().animate_bool(r.id, r.hovered() && !down);
-    // Gives way a little under the finger.
+    // Comes a little closer when it is pointed at, and gives way under the finger.
     let press = ui.ctx().animate_bool(r.id.with("press"), down);
-    let body = rect.shrink2(rect.size() * 0.012 * press);
+    let body = rect
+        .shrink2(rect.size() * 0.015 * press)
+        .translate(vec2(0.0, -hot));
+    let round = body.height() / 2.0;
     let p = ui.painter();
-    if kind == Kind::Primary && ui.is_enabled() {
-        paint::halo(p, body, step::CONTROL, t, 0.35 + hot * 0.25);
-        paint::accent(p, body, step::CONTROL, t, hot * 0.10);
+    if strong {
+        paint::halo(p, body, round, t, 0.35 + hot * 0.25);
+        if t.liquid {
+            paint::float_shadow(p, body, round, t, 0.42 + hot * 0.16);
+        }
+        paint::solid(p, body, round, t, hot);
     } else {
-        paint::card(p, body, step::CONTROL, t, Glass::Card);
-        p.rect_filled(body, step::CONTROL, paint::lift(t, hot * 0.6 + press * 0.3));
+        paint::control(p, body, round, t, hot);
     }
+    let g = p.layout_job(style::rich(text, step::BODY, 580.0, fg));
+    let mut x = body.center().x - g.size().x / 2.0;
     if let Some(c) = icon {
-        paint::icon(p, pos2(rect.left() + 22.0, rect.center().y), c, 15.0, fg);
+        x += 11.0;
+        paint::icon(p, pos2(x - 16.0, body.center().y), c, 16.0, fg);
     }
-    line_at(p, rect.left() + 14.0 + lead, rect.center().y, g);
-    focus_ring(ui, &r, rect, step::CONTROL, t);
+    line_at(p, x, body.center().y, g);
+    focus_ring(ui, &r, body, round, t);
     r.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// A square button showing only an icon. `label` is its tooltip and spoken name.
+/// A round button showing only an icon. `label` is its tooltip and spoken name.
 pub fn icon_at(ui: &Ui, t: &Theme, rect: Rect, id: Id, c: char, label: &str, on: bool) -> Response {
     let r = ui.interact(rect, id, Sense::click());
     r.widget_info(|| {
@@ -125,19 +154,64 @@ pub fn icon_at(ui: &Ui, t: &Theme, rect: Rect, id: Id, c: char, label: &str, on:
         }
     });
     let hot = ui.ctx().animate_bool(id, r.hovered());
+    let press = ui
+        .ctx()
+        .animate_bool(id.with("press"), r.is_pointer_button_down_on());
     let p = ui.painter();
+    let body = rect.shrink(rect.width() * 0.03 * press);
+    let round = body.height() / 2.0;
     if on {
-        p.rect_filled(rect, step::CONTROL, paint::lift(t, 0.7));
+        p.rect_filled(body, round, paint::lift(t, 0.8));
     }
-    p.rect_filled(rect, step::CONTROL, paint::lift(t, hot * 0.6));
+    p.rect_filled(body, round, paint::lift(t, hot * 0.7 + press * 0.3));
     let fg = if on {
         color(t.accent)
     } else {
         style::mix(t.fg_secondary, t.fg_primary, hot)
     };
-    paint::icon(p, rect.center(), c, (rect.height() * 0.58).min(18.0), fg);
-    focus_ring(ui, &r, rect, step::CONTROL, t);
+    paint::icon(p, body.center(), c, (rect.height() * 0.58).min(18.0), fg);
+    focus_ring(ui, &r, rect, rect.height() / 2.0, t);
     r.on_hover_text(label)
+}
+
+/// A name tag beside something that shows only an icon. It is there at once, because in a row
+/// of icons one looks for a name and does not want to wait for it.
+pub fn tip_beside(ui: &Ui, r: &Response, t: &Theme, label: &str, chord: Option<Chord>) {
+    let ctx = ui.ctx();
+    let id = r.id.with("tip");
+    let k = motion::toward(ctx, id, r.hovered() || r.has_focus(), motion::QUICK);
+    if k <= 0.0 {
+        return;
+    }
+    let mut p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, id));
+    p.set_opacity(k);
+    let deep = paint::rail(t).deep;
+    let fg = color(if t.dark { t.fg_primary } else { t.bg_app });
+    let name = p.layout_job(style::rich(label, step::BODY, 550.0, fg));
+    let keys = chord.map(|c| {
+        let faint = fg.gamma_multiply(0.72);
+        p.layout_no_wrap(
+            c.parts(MAC).join(if MAC { "" } else { "+" }),
+            ui_font(step::SMALL),
+            faint,
+        )
+    });
+    let w = name.size().x + keys.as_ref().map_or(0.0, |g| g.size().x + 12.0) + 24.0;
+    let at = pos2(
+        r.rect.right() + 12.0 - 6.0 * (1.0 - k),
+        r.rect.center().y - 15.0,
+    );
+    let tag = Rect::from_min_size(at, vec2(w, 30.0));
+    paint::float_shadow(&p, tag, step::CONTROL, t, 0.5);
+    p.rect_filled(tag, step::CONTROL, deep);
+    if t.dark {
+        paint::rim(&p, tag, step::CONTROL, t, 0.8);
+    }
+    let x = tag.left() + 12.0;
+    let used = line_at(&p, x, tag.center().y, name);
+    if let Some(g) = keys {
+        line_at(&p, x + used + 12.0, tag.center().y, g);
+    }
 }
 
 pub fn icon_button(ui: &mut Ui, t: &Theme, c: char, label: &str, on: bool, size: f32) -> Response {
@@ -195,7 +269,7 @@ pub fn toggle(ui: &mut Ui, t: &Theme, on: &mut bool, label: &str) -> Response {
     r.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// A one line text field on glass.
+/// A one line text field on glass. `width` includes its margins.
 pub fn field(
     ui: &mut Ui,
     t: &Theme,
@@ -204,17 +278,42 @@ pub fn field(
     hint: &str,
     width: f32,
 ) -> Response {
+    field_with(ui, t, id, text, hint, width, 0.0)
+}
+
+/// The same with some room kept free at its end.
+pub fn field_with(
+    ui: &mut Ui,
+    t: &Theme,
+    id: Id,
+    text: &mut String,
+    hint: &str,
+    width: f32,
+    tail: f32,
+) -> Response {
     let focused = ui.memory(|m| m.has_focus(id));
     let line = if focused {
         color(t.accent)
+    } else if t.liquid {
+        paint::edge(t)
     } else {
         color(t.border_strong)
     };
+    let fill = match (t.liquid, t.dark) {
+        (true, true) => Color32::from_white_alpha(18),
+        (true, false) => Color32::from_white_alpha(170),
+        _ => color(t.bg_app).gamma_multiply(if t.glass { 0.6 } else { 1.0 }),
+    };
     let frame = Frame::new()
-        .fill(color(t.bg_app).gamma_multiply(if t.glass { 0.6 } else { 1.0 }))
+        .fill(fill)
         .stroke(Stroke::new(1.0, line))
-        .corner_radius(step::CONTROL)
-        .inner_margin(Margin::symmetric(10, 7));
+        .corner_radius(16)
+        .inner_margin(Margin {
+            left: 13,
+            right: 13 + tail as i8,
+            top: 7,
+            bottom: 7,
+        });
     let r = TextEdit::singleline(text)
         .id(id)
         .hint_text(egui::RichText::new(hint).color(color(t.fg_muted)))

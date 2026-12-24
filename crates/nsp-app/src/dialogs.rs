@@ -99,7 +99,7 @@ impl NspApp {
                 resp.widget_info(|| WidgetInfo::selected(Role::Tab, true, on, name));
                 let p = ui.painter();
                 let fg = if on && t.liquid {
-                    p.rect_filled(b, step::CONTROL + 2.0, paint::lift(t, 0.95));
+                    paint::control(p, b, step::CONTROL + 2.0, t, 0.3);
                     color(t.fg_primary)
                 } else if on {
                     paint::accent(p, b, step::CONTROL + 2.0, t, 0.0);
@@ -408,7 +408,7 @@ impl NspApp {
             "Settings folder",
             "Your settings, session and recovery copies.",
             |ui| {
-                if button(ui, t, None, "Copy path", Kind::Ghost).clicked() {
+                if button(ui, t, None, "Copy path", Kind::Glass).clicked() {
                     ui.copy_text(self.data_dir.display().to_string());
                     self.status = "Path copied".into();
                 }
@@ -490,7 +490,7 @@ impl NspApp {
                 ui.add_space(8.0);
                 footer(ui, |ui| {
                     go = button(ui, t, Some(icons::DOWNLOAD), "Export", Kind::Primary).clicked();
-                    close |= button(ui, t, None, "Cancel", Kind::Ghost).clicked();
+                    close |= button(ui, t, None, "Cancel", Kind::Glass).clicked();
                 });
             });
         });
@@ -583,7 +583,7 @@ impl NspApp {
         let b = [
             ("Save", Kind::Primary),
             ("Don't save", Kind::Danger),
-            ("Cancel", Kind::Ghost),
+            ("Cancel", Kind::Glass),
         ];
         match self.ask(ctx, icons::SAVE, &title, body, &b) {
             None => return true,
@@ -621,7 +621,7 @@ impl NspApp {
         let b = [
             ("Save all", Kind::Primary),
             ("Quit without saving", Kind::Danger),
-            ("Keep editing", Kind::Ghost),
+            ("Keep editing", Kind::Glass),
         ];
         match self.ask(ctx, icons::SAVE, &title, &body, &b) {
             None => return true,
@@ -636,7 +636,7 @@ impl NspApp {
         let Some(i) = self.index(id) else {
             return false;
         };
-        let b = [("Save as UTF-8", Kind::Primary), ("Cancel", Kind::Ghost)];
+        let b = [("Save as UTF-8", Kind::Primary), ("Cancel", Kind::Glass)];
         match self.ask(
             ctx,
             icons::TRIANGLE_ALERT,
@@ -657,7 +657,7 @@ impl NspApp {
     fn trash_dialog(&mut self, ctx: &egui::Context, path: &Path) -> bool {
         let title = format!("Move {} to the trash?", file_name(path));
         let body = "You can bring it back from the trash of your system.";
-        let b = [("Move to trash", Kind::Danger), ("Cancel", Kind::Ghost)];
+        let b = [("Move to trash", Kind::Danger), ("Cancel", Kind::Glass)];
         match self.ask(ctx, icons::TRASH_2, &title, body, &b) {
             None => return true,
             Some(0) => {
@@ -859,9 +859,13 @@ fn window_sketch(p: &egui::Painter, r: Rect, radius: f32, x: &Theme) {
     paint::backdrop_rounded(p, r, radius, x);
     let gap = if x.liquid { 4.0 } else { 0.0 };
     let head = if x.liquid { 14.0 } else { 13.0 };
-    let edge = r.left() + r.width() * 0.26;
+    let edge = r.left() + r.width() * if x.liquid { 0.32 } else { 0.26 };
     let side = Rect::from_min_max(
-        pos2(r.left() + gap, r.top() + if x.liquid { head } else { 0.0 }),
+        if x.liquid {
+            pos2(r.left() + gap + 10.0, r.top() + head)
+        } else {
+            r.min
+        },
         pos2(edge, r.bottom() - gap),
     );
     let page = Rect::from_min_max(
@@ -899,11 +903,21 @@ fn window_sketch(p: &egui::Painter, r: Rect, radius: f32, x: &Theme) {
         Stroke::new(1.0, paint::edge(x)),
         StrokeKind::Middle,
     );
+    if x.liquid {
+        // The rail with its orb.
+        let rail = Rect::from_min_max(
+            pos2(r.left() + gap, side.top()),
+            pos2(r.left() + gap + 7.0, side.bottom()),
+        );
+        p.rect_filled(rail, 3.5, paint::rail(x).body);
+        let orb = Rect::from_center_size(rail.center_top() + vec2(0.0, 3.5), vec2(5.6, 5.6));
+        p.circle_filled(orb.center(), 2.8, color(x.gradient[0]));
+    }
     round(side, Glass::Side);
     round(page, Glass::Editor);
     let middle = pos2(r.center().x + r.width() * 0.1, r.top() + head / 2.0);
     let pill = Rect::from_center_size(middle, vec2(26.0, 6.0));
-    paint::accent(p, pill, 3.0, x, 0.0);
+    paint::solid(p, pill, 3.0, x, 0.0);
     for (i, k) in [0.7, 0.5, 0.6].iter().enumerate() {
         let y = r.top() + 20.0 + i as f32 * 9.0;
         let b = Rect::from_min_size(

@@ -7,9 +7,12 @@ use crate::header::full_uv;
 use crate::icons;
 use crate::paint::{self, Glass};
 use crate::style::{self, color, step};
-use crate::widgets::{Kind, Row, button, caption, elided, keys_at, line_at};
+use crate::widgets::{Kind, Row, button_of, button_width, caption, elided, keys_at, line_at};
 use eframe::egui::{self, Align2, Color32, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
 use nsp_core::commands::CommandId;
+
+/// How tall the buttons are on this page, where they are what one comes for.
+const HERO: f32 = 42.0;
 
 impl NspApp {
     pub fn welcome(&mut self, back: &Ui, ui: &mut Ui, page: Rect, pad: [f32; 2]) {
@@ -54,20 +57,20 @@ impl NspApp {
                 ui.add_space(22.0);
                 let buttons = [
                     (icons::PLUS, "New document", Kind::Primary, CommandId::NewFile),
-                    (icons::FILE, "Open file", Kind::Ghost, CommandId::OpenFile),
-                    (icons::FOLDER_OPEN, "Open folder", Kind::Ghost, CommandId::OpenFolder),
-                    (icons::COMMAND, "Commands", Kind::Ghost, CommandId::TogglePalette),
+                    (icons::FILE, "Open file", Kind::Glass, CommandId::OpenFile),
+                    (icons::FOLDER_OPEN, "Open folder", Kind::Glass, CommandId::OpenFolder),
+                    (icons::COMMAND, "Commands", Kind::Glass, CommandId::TogglePalette),
                 ];
                 let width: f32 = buttons
                     .iter()
-                    .map(|b| ui.painter().layout_job(style::rich(b.1, step::BODY, 600.0, Color32::WHITE)).size().x + 60.0)
+                    .map(|b| button_width(ui.painter(), Some(b.0), b.1, HERO) + 10.0)
                     .sum::<f32>()
                     - 10.0;
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
                     ui.add_space(((w - width) / 2.0).max(0.0));
                     for (c, name, kind, id) in buttons {
-                        if button(ui, t, Some(c), name, kind).clicked() {
+                        if button_of(ui, t, Some(c), name, kind, HERO).clicked() {
                             self.run(id);
                         }
                     }

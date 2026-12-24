@@ -363,7 +363,7 @@ impl NspApp {
             pos2(c, r.top() + 32.0),
             32.0,
             true,
-            paint::accent_colors(t),
+            paint::thin_colors(t),
         );
         let g = elided(
             p,
@@ -405,7 +405,7 @@ impl NspApp {
             if button(ui, t, None, "Open folder", Kind::Primary).clicked() {
                 run = Some(CommandId::OpenFolder);
             }
-            if button(ui, t, None, "Open file", Kind::Secondary).clicked() {
+            if button(ui, t, None, "Open file", Kind::Glass).clicked() {
                 run = Some(CommandId::OpenFile);
             }
         });
@@ -500,7 +500,7 @@ impl NspApp {
             pos2(head.left() + 18.0, head.center().y),
             13.0,
             true,
-            paint::accent_colors(t),
+            paint::thin_colors(t),
         );
         let g = elided(
             p,
@@ -625,10 +625,9 @@ impl NspApp {
                 icons::CHEVRON_RIGHT
             };
             paint::icon(p, pos2(x + 6.0, y), c, 13.0, color(t.fg_muted));
-            let c = [
-                style::mix(t.gradient[0], t.fg_secondary, 0.25),
-                style::mix(t.gradient[1], t.fg_secondary, 0.25),
-            ];
+            // Quieter than the open folder above them.
+            let quiet = color(t.fg_secondary);
+            let c = paint::thin_colors(t).map(|c| c.lerp_to_gamma(quiet, 0.22));
             filetype::folder(p, pos2(x + 23.0, y), 12.5, open, c);
         } else {
             filetype::paint(p, pos2(x + 23.0, y), 17.0, &e.name);

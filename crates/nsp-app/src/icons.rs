@@ -41,7 +41,6 @@ pub const PLUS: char = '\u{e13d}';
 pub const REFRESH_CW: char = '\u{e145}';
 pub const REGEX: char = '\u{e1fc}';
 pub const REPLACE: char = '\u{e3db}';
-pub const REPLACE_ALL: char = '\u{e3dc}';
 pub const SAVE: char = '\u{e14d}';
 pub const SEARCH: char = '\u{e151}';
 pub const SETTINGS: char = '\u{e154}';

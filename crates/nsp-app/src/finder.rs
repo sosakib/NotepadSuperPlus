@@ -5,16 +5,22 @@ use crate::icons;
 use crate::motion;
 use crate::paint::{self, Glass};
 use crate::style::{color, step, ui_font};
-use crate::widgets::{self, Row};
+use crate::widgets::{self, Kind};
 use eframe::egui::{self, Align2, Id, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
+
+/// The room for the number of matches inside the field.
+const TALLY: f32 = 60.0;
 
 impl NspApp {
     pub fn finder_card(&mut self, ui: &mut Ui, pane: Rect) {
         let t = self.theme;
-        let w = 448.0_f32.min(pane.width() - 28.0);
+        // In a narrow pane it reaches over the edge a little, so the field stays usable.
+        let w = (pane.width() - 28.0).clamp(400.0, 448.0);
         let h = if self.finder.replace { 88.0 } else { 48.0 };
-        let card =
-            Rect::from_min_size(pos2(pane.right() - w - 18.0, pane.top() + 10.0), vec2(w, h));
+        let x = (pane.right() - w - 18.0).max(pane.left() + 8.0);
+        let card = Rect::from_min_size(pos2(x, pane.top() + 10.0), vec2(w, h));
+        // What the buttons and the gaps between them leave over.
+        let field_width = w - 16.0 - 24.0 - 6.0 * 26.0 - 7.0 * 3.0;
         // Swallows clicks, so they don't reach the text below.
         ui.interact(card, Id::unique("finder"), Sense::click_and_drag());
         let k = motion::arrival(ui.ctx(), Id::unique("finder arrives"), motion::MENU);
@@ -38,7 +44,8 @@ impl NspApp {
             }
             let id = Id::unique("find text");
             let before = self.finder.query.clone();
-            let field = widgets::field(ui, t, id, &mut self.finder.query, "Find", w - 290.0);
+            let text = &mut self.finder.query;
+            let field = widgets::field_with(ui, t, id, text, "Find", field_width, TALLY);
             if widgets::take_focus(&field, &mut self.finder.focus) {
                 select_all(ui, id, &self.finder.query);
             }
@@ -62,11 +69,13 @@ impl NspApp {
                 (_, _, n, None) => format!("{n} found"),
             };
             let bad = f.error.is_some() || (f.matches.is_empty() && !f.query.is_empty());
-            let (at, resp) = ui.allocate_exact_size(vec2(66.0, 30.0), Sense::hover());
+            // The tally stands at the end of the field, inside it.
+            let at = field.rect.with_min_x(field.rect.right() - TALLY - 8.0);
+            let resp = ui.interact(at, Id::unique("tally"), Sense::hover());
             let fg = color(if bad { t.danger } else { t.fg_muted });
             ui.painter().text(
-                at.center(),
-                Align2::CENTER_CENTER,
+                pos2(at.right() - 13.0, at.center().y),
+                Align2::RIGHT_CENTER,
                 &count,
                 ui_font(step::SMALL),
                 fg,
@@ -98,24 +107,15 @@ impl NspApp {
             ui.horizontal(|ui| {
                 ui.add_space(27.0);
                 let id = Id::unique("replace text");
-                let r = widgets::field(ui, t, id, &mut self.finder.with, "Replace with", w - 290.0);
+                let text = &mut self.finder.with;
+                let r = widgets::field(ui, t, id, text, "Replace with", field_width);
                 if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.replace(false);
                     r.request_focus();
                 }
-                ui.add_space(4.0);
-                let b = |c, name| Row::new(name).icon(c);
-                for (all, c, name, w) in [
-                    (false, icons::REPLACE, "Replace", 106.0),
-                    (true, icons::REPLACE_ALL, "All", 74.0),
-                ] {
-                    let hit = ui
-                        .allocate_ui(vec2(w, 30.0), |ui| {
-                            ui.set_width(w);
-                            b(c, name).show(ui, t).clicked()
-                        })
-                        .inner;
-                    if hit {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                for (all, name) in [(false, "Replace"), (true, "All")] {
+                    if widgets::button_of(ui, t, None, name, Kind::Glass, 30.0).clicked() {
                         self.replace(all);
                     }
                 }

@@ -593,8 +593,8 @@ fn settings_change_and_are_kept() {
     let (_t, dir) = home();
     let mut a = App::with_file(&dir, "note.md", "text\n");
     a.cmd(Key::Comma);
-    a.click_role(Role::RadioButton, "Aurora");
-    assert_eq!(a.h.state().theme.name, "Aurora");
+    a.click_role(Role::RadioButton, "Tide");
+    assert_eq!(a.h.state().theme.name, "Tide");
     a.click_role(Role::Tab, "Editor");
     let wrap = a.h.state().config.word_wrap;
     a.click_role(Role::Switch, "Soft word wrap");
@@ -603,7 +603,7 @@ fn settings_change_and_are_kept() {
     assert!(a.h.state().dialog.is_none());
     a.quit();
     let b = App::start(&dir, vec![], false);
-    assert_eq!(b.h.state().theme.name, "Aurora");
+    assert_eq!(b.h.state().theme.name, "Tide");
     assert_eq!(b.h.state().config.word_wrap, !wrap);
 }
 

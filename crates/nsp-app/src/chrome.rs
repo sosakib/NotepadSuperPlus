@@ -12,10 +12,12 @@ use crate::motion;
 use crate::paint::{self, Glass};
 use crate::sidebar::Panel;
 use crate::style::{color, step};
-use crate::widgets::{Kind, MAC, Row, button, elided, focus_ring, icon_at, line_at, menu};
+use crate::widgets::{
+    Kind, MAC, Row, button, elided, focus_ring, icon_at, line_at, menu, tip_beside,
+};
 use eframe::egui::emath::GuiRounding as _;
 use eframe::egui::{
-    self, CornerRadius, CursorIcon, Id, Popup, PopupCloseBehavior, Rect, RectAlign,
+    self, Color32, CornerRadius, CursorIcon, Id, Popup, PopupCloseBehavior, Rect, RectAlign,
     ResizeDirection, Role, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
     WidgetInfo, pos2, vec2,
 };
@@ -59,14 +61,16 @@ impl NspApp {
             1.0
         };
         paint::backdrop(ui.painter(), full, t, alpha);
+        // The desktop is a better scene than any that could be painted.
+        if !self.shows_desktop() {
+            paint::sheets(ui.painter(), full, t);
+        }
         self.side.set_narrow(full.width() < NARROW);
         let z = self.zones(ui.ctx(), full);
 
         // The page comes first. Glass can only bend what is already there.
-        if t.liquid {
-            let p = ui.painter();
-            let line = Stroke::new(1.0, paint::edge(t));
-            p.rect_stroke(z.page, step::SHEET, line, StrokeKind::Outside);
+        if t.liquid && !self.shows_desktop() {
+            paint::haze(ui.painter(), z.page, full, step::SHEET, t);
         }
         let mut below = ui.new_child(UiBuilder::new().id_salt("page").max_rect(z.page));
         if t.liquid {
@@ -86,6 +90,7 @@ impl NspApp {
                 fade[0] = 0.0;
             }
             paint::scroll_edges(ui.painter(), z.page.shrink(0.5), step::SHEET, fade, t);
+            paint::rim(ui.painter(), z.page, step::SHEET, t, 0.9);
         }
 
         let bars = ui.painter().add(Shape::Noop);
@@ -101,7 +106,7 @@ impl NspApp {
         self.status_bar(ui, z.status);
         if t.liquid {
             let p = ui.painter();
-            p.set(bars, paint::panes(p, &list, t, Glass::Bar));
+            p.set(bars, paint::panes(p, &list, t));
         }
         if let Some(pane) = editor
             && self.finder.open
@@ -136,7 +141,7 @@ impl NspApp {
         }
         let rail = Rect::from_min_size(body.min, vec2(RAIL, body.height()));
 
-        let most = (body.width() - RAIL - gap - 320.0).max(200.0);
+        let most = (body.width() - RAIL - 2.0 * gap - 320.0).max(200.0);
         let width = (self.config.sidebar_width as f32).min(most);
         let shown = self.side.is_shown();
         let open = motion::toward(ctx, Id::unique("side slides"), shown, motion::PANEL);
@@ -145,10 +150,11 @@ impl NspApp {
         let beside = shown && !self.side.narrow;
         let mut page = body.with_min_x(rail.right() + gap);
         if beside {
-            page.min.x += width;
+            page.min.x += width + gap;
         }
         let side = (open > 0.0).then(|| {
-            let r = Rect::from_min_size(rail.right_top(), vec2(width, body.height()));
+            let at = rail.right_top() + vec2(gap, 0.0);
+            let r = Rect::from_min_size(at, vec2(width, body.height()));
             (
                 r.translate(vec2(width * (open - 1.0), 0.0)).round_ui(),
                 !beside,
@@ -189,12 +195,12 @@ impl NspApp {
 
     /// Paints what the bars of the docked themes stand on. The liquid themes have glass there,
     /// which is made of the returned list once every bar is in it.
-    fn bars(&self, ui: &Ui, z: &Zones) -> Vec<(Rect, f32)> {
+    fn bars(&self, ui: &Ui, z: &Zones) -> Vec<(Rect, f32, Glass)> {
         let t = self.theme;
         if t.liquid {
-            let mut bars = vec![(z.status, z.status.height() / 2.0)];
+            let mut bars = vec![(z.status, z.status.height() / 2.0, Glass::Strip)];
             if !self.docs.is_empty() {
-                bars.push((z.tabs, z.tabs.height() / 2.0));
+                bars.push((z.tabs, z.tabs.height() / 2.0, Glass::Strip));
             }
             return bars;
         }
@@ -214,16 +220,16 @@ impl NspApp {
         let t = self.theme;
         let p = ui.painter().clone();
         let over = z.side.is_some_and(|s| s.1);
-        if t.liquid {
-            // One sheet that grows wider.
-            let right = z.side.map_or(0.0, |s| s.0.right()).max(z.rail.right());
-            let sheet = z.rail.with_max_x(right);
-            ui.interact(sheet, Id::unique("side sheet"), Sense::click_and_drag());
-            let g = if over { Glass::Float } else { Glass::Side };
-            p.add(paint::pane(&p, sheet, step::SHEET, t, g));
-        }
+        // Nothing below the rail may react to what happens on it.
+        ui.interact(z.rail, Id::unique("rail"), Sense::click_and_drag());
         if let Some((side, _)) = z.side {
-            let seen = side.with_min_x(z.rail.right());
+            // It slides out from behind the rail.
+            let from = z.rail.right() + if t.liquid { GAP } else { 0.0 };
+            let seen = side.with_min_x(from);
+            if t.liquid && seen.width() > 8.0 {
+                let g = if over { Glass::Float } else { Glass::Side };
+                p.add(paint::pane(&p, seen, step::SHEET, t, g));
+            }
             if over && !t.liquid {
                 // Its shadow falls on the page, but not on the rail.
                 let clip = p.with_clip_rect(seen.with_max_x(seen.right() + 40.0));
@@ -265,15 +271,63 @@ impl NspApp {
 
     fn rail(&mut self, ui: &mut Ui, r: Rect) {
         let t = self.theme;
-        let mut y = r.top() + 8.0;
-        for (panel, c, name) in [
-            (Panel::Explorer, icons::FILES, "Explorer"),
-            (Panel::Outline, icons::LIST, "Outline"),
-            (Panel::Search, icons::SEARCH, "Search in workspace"),
-        ] {
-            let b = Rect::from_min_size(pos2(r.left() + 6.0, y), Vec2::splat(36.0));
-            y += 40.0;
-            let on = self.side.is_shown() && self.side.panel == panel;
+        let places = [
+            (
+                Panel::Explorer,
+                icons::FILES,
+                "Explorer",
+                CommandId::ShowExplorer,
+            ),
+            (
+                Panel::Outline,
+                icons::LIST,
+                "Outline",
+                CommandId::ShowOutline,
+            ),
+            (
+                Panel::Search,
+                icons::SEARCH,
+                "Search in workspace",
+                CommandId::ShowSearch,
+            ),
+        ];
+        let first = r.top() + if t.liquid { 6.0 } else { 8.0 };
+        let place = |i: usize| {
+            let at = pos2(r.left() + 6.0, first + i as f32 * 42.0);
+            Rect::from_min_size(at, Vec2::splat(36.0))
+        };
+        let shown = self.side.is_shown();
+        let here = places.iter().position(|p| p.0 == self.side.panel);
+        let mut orb = None;
+        if t.liquid {
+            let p = ui.painter().clone();
+            p.add(paint::pane(&p, r, r.width() / 2.0, t, Glass::Rail));
+            // The light comes from above and fades on its way down.
+            let top = paint::rail(t).top.gamma_multiply(0.8);
+            let down = [top, Color32::TRANSPARENT];
+            paint::gradient(&p, r, r.width() / 2.0, down, vec2(0.0, 1.0));
+            paint::rim(&p, r, r.width() / 2.0, t, if t.dark { 0.7 } else { 0.0 });
+            if let Some(i) = here {
+                let ctx = ui.ctx();
+                let k = motion::toward(ctx, Id::unique("orb"), shown, motion::PANEL);
+                let (y, way) = motion::travel(
+                    ctx,
+                    Id::unique("orb travels"),
+                    place(i).center().y - r.top(),
+                );
+                if k > 0.0 {
+                    // It grows longer and thinner on its way, like a drop.
+                    let size = 36.0 * (0.6 + 0.4 * k);
+                    let size = vec2(size * (1.0 - 0.16 * way), size * (1.0 + 0.26 * way));
+                    let ball = Rect::from_center_size(pos2(r.center().x, r.top() + y), size);
+                    paint::orb(&p, ball, t, k);
+                    orb = Some((ball, k));
+                }
+            }
+        }
+        for (i, (panel, c, name, id)) in places.into_iter().enumerate() {
+            let b = place(i);
+            let on = shown && self.side.panel == panel;
             if on && !t.liquid {
                 let bar = Rect::from_min_size(pos2(r.left(), b.top() + 7.0), vec2(3.0, 22.0));
                 paint::gradient(
@@ -284,7 +338,9 @@ impl NspApp {
                     vec2(0.0, 1.0),
                 );
             }
-            if icon_at(ui, t, b, Id::unique(("rail", name)), c, name, on).clicked() {
+            let resp = rail_icon(ui, t, b, name, c, on, orb);
+            tip_beside(ui, &resp, t, name, id.info().chord);
+            if resp.clicked() {
                 if on {
                     self.side.set_shown(false);
                 } else {
@@ -292,46 +348,34 @@ impl NspApp {
                 }
             }
         }
-        let mut y = r.bottom() - 44.0;
-        let mut next = || {
-            let b = Rect::from_min_size(pos2(r.left() + 6.0, y), Vec2::splat(36.0));
-            y -= 40.0;
-            b
+        // The tools stand apart at the foot. The orb never goes there.
+        let foot = r.bottom() - if t.liquid { 6.0 } else { 8.0 };
+        let tool = |i: usize| {
+            let at = pos2(r.left() + 6.0, foot - 36.0 - i as f32 * 42.0);
+            Rect::from_min_size(at, Vec2::splat(36.0))
         };
-        if icon_at(
+        let help = rail_icon(
             ui,
             t,
-            next(),
-            Id::unique("help"),
-            icons::CIRCLE_HELP,
+            tool(0),
             "Shortcuts and help",
+            icons::CIRCLE_HELP,
             false,
-        )
-        .clicked()
-        {
+            None,
+        );
+        tip_beside(ui, &help, t, "Shortcuts and help", None);
+        if help.clicked() {
             self.show_settings(SettingsTab::Shortcuts);
         }
-        let b = icon_at(
-            ui,
-            t,
-            next(),
-            Id::unique("theme"),
-            icons::PALETTE,
-            "Theme",
-            false,
-        );
-        self.theme_menu(&b, RectAlign::RIGHT_END);
-        if icon_at(
-            ui,
-            t,
-            next(),
-            Id::unique("rail gear"),
-            icons::SETTINGS,
-            "Settings",
-            false,
-        )
-        .clicked()
-        {
+        let theme = rail_icon(ui, t, tool(1), "Theme", icons::PALETTE, false, None);
+        if !Popup::is_any_open(ui.ctx()) {
+            tip_beside(ui, &theme, t, "Theme", None);
+        }
+        self.theme_menu(&theme, RectAlign::RIGHT_END);
+        let gear = rail_icon(ui, t, tool(2), "Settings", icons::SETTINGS, false, None);
+        let chord = CommandId::Settings.info().chord;
+        tip_beside(ui, &gear, t, "Settings", chord);
+        if gear.clicked() {
             self.run(CommandId::Settings);
         }
     }
@@ -438,12 +482,11 @@ impl NspApp {
                             se: 0,
                         };
                         if t.liquid {
-                            let k = if on { 0.95 } else { 0.5 * hot };
                             let pill = b.height() / 2.0;
-                            p.rect_filled(b, pill, paint::lift(t, k));
                             if on {
-                                let s = Stroke::new(1.0, paint::edge(t));
-                                p.rect_stroke(b, pill, s, StrokeKind::Inside);
+                                paint::control(p, b, pill, t, 0.3);
+                            } else {
+                                p.rect_filled(b, pill, paint::lift(t, 0.5 * hot));
                             }
                         } else if on {
                             p.rect_filled(b, round, paint::fill(t, Glass::Editor));
@@ -661,7 +704,7 @@ impl NspApp {
                 .layout(layout),
         );
         for (i, name) in buttons.iter().rev().enumerate() {
-            let kind = if i == 0 { Kind::Primary } else { Kind::Ghost };
+            let kind = if i == 0 { Kind::Primary } else { Kind::Glass };
             if button(&mut b, t, None, name, kind).clicked() {
                 match *name {
                     "Reload" => self.take_disk_version(id),
@@ -776,4 +819,57 @@ fn resize_edges(ui: &Ui, r: Rect) {
                 ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
             }
         });
+}
+
+/// An icon on the rail. In the liquid themes the rail is dark in every theme, and what the
+/// orb lies under is drawn in ink.
+fn rail_icon(
+    ui: &Ui,
+    t: &Theme,
+    b: Rect,
+    name: &str,
+    c: char,
+    on: bool,
+    orb: Option<(Rect, f32)>,
+) -> egui::Response {
+    let id = Id::unique(("rail", name));
+    let resp = ui.interact(b, id, Sense::click());
+    resp.widget_info(|| {
+        if on {
+            WidgetInfo::selected(Role::Button, true, true, name)
+        } else {
+            WidgetInfo::labeled(Role::Button, true, name)
+        }
+    });
+    let hot = ui.ctx().animate_bool(id, resp.hovered());
+    let press = ui
+        .ctx()
+        .animate_bool(id.with("press"), resp.is_pointer_button_down_on());
+    let p = ui.painter();
+    // How much of the orb is behind it right now.
+    let lit = orb.map_or(0.0, |(ball, k)| {
+        let far = (ball.center().y - b.center().y).abs() / 18.0;
+        (1.0 - far).clamp(0.0, 1.0) * k
+    });
+    let (fg, hover) = if t.liquid {
+        let c = paint::rail(t);
+        let idle = c.icon.gamma_multiply(0.82).lerp_to_gamma(c.icon, hot);
+        (
+            idle.lerp_to_gamma(c.deep, lit),
+            Color32::WHITE.gamma_multiply(0.13 * hot * (1.0 - lit)),
+        )
+    } else if on {
+        (color(t.accent), paint::lift(t, 0.7))
+    } else {
+        (
+            crate::style::mix(t.fg_secondary, t.fg_primary, hot),
+            paint::lift(t, 0.6 * hot),
+        )
+    };
+    p.rect_filled(b, 18.0, hover);
+    let size = 18.0 * (1.0 + 0.10 * hot - 0.08 * press);
+    paint::icon(p, b.center(), c, size, fg);
+    let ring = if t.liquid { b.shrink(2.0) } else { b };
+    focus_ring(ui, &resp, ring, ring.height() / 2.0, t);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

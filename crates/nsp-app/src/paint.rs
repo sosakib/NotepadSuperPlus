@@ -42,12 +42,100 @@ pub fn veil(t: &Theme) -> f32 {
 
 /// Paints the light behind the whole window. `alpha` lets the desktop through.
 pub fn backdrop(p: &Painter, rect: Rect, t: &Theme, alpha: f32) {
-    light(p, rect, 0.0, t, alpha);
+    light(p, rect, rect, 0.0, t, alpha, None);
 }
 
 /// The same with round corners, for a small picture of a theme.
 pub fn backdrop_rounded(p: &Painter, rect: Rect, radius: f32, t: &Theme) {
-    light(p, rect, radius, t, 1.0);
+    light(p, rect, rect, radius, t, 1.0, t.liquid.then_some(0.03));
+}
+
+/// A large sheet of paper that lies behind the glass of the liquid themes. Glass over a
+/// smooth gradient looks flat: it needs a few big shapes with clear edges to melt.
+struct Sheet {
+    /// The middle and half of the size, as parts of the window.
+    at: Vec2,
+    half: Vec2,
+    /// How far it is turned, in radians.
+    turn: f32,
+    strength: f32,
+}
+
+/// One for each of the theme's lights, from back to front.
+const SHEETS: [Sheet; 4] = [
+    Sheet {
+        at: vec2(0.80, 0.24),
+        half: vec2(0.27, 0.46),
+        turn: 0.13,
+        strength: 0.80,
+    },
+    Sheet {
+        at: vec2(0.24, 0.22),
+        half: vec2(0.25, 0.42),
+        turn: -0.16,
+        strength: 0.85,
+    },
+    Sheet {
+        at: vec2(0.95, 0.90),
+        half: vec2(0.24, 0.30),
+        turn: -0.24,
+        strength: 0.80,
+    },
+    Sheet {
+        at: vec2(0.08, 0.96),
+        half: vec2(0.22, 0.30),
+        turn: 0.20,
+        strength: 0.85,
+    },
+];
+
+const WALL: f32 = 0.35;
+
+/// The light each sheet takes its colour from.
+const LIT_BY: [usize; 4] = [1, 0, 2, 3];
+
+impl Sheet {
+    /// How much of a point it covers, with an edge as soft as `soft` parts of the height.
+    fn covers(&self, q: Vec2, aspect: f32, soft: f32) -> f32 {
+        let d = vec2(q.x - self.at.x, (q.y - self.at.y) * aspect);
+        let (s, c) = self.turn.sin_cos();
+        let d = vec2(d.x * c + d.y * s, d.y * c - d.x * s);
+        let out = vec2(d.x.abs() - self.half.x, d.y.abs() - self.half.y * aspect);
+        let away = out.max(Vec2::ZERO).length() + out.x.max(out.y).min(0.0);
+        let k = (0.5 - away / (2.0 * soft * aspect).max(1e-4)).clamp(0.0, 1.0);
+        k * k * (3.0 - 2.0 * k) * self.strength
+    }
+}
+
+/// Paints the sheets with sharp edges, lit from above.
+pub fn sheets(p: &Painter, window: Rect, t: &Theme) {
+    if !t.liquid {
+        return;
+    }
+    for (s, g) in SHEETS.iter().zip(LIT_BY) {
+        let (sin, cos) = s.turn.sin_cos();
+        let (w, h) = (s.half.x * window.width(), s.half.y * window.height());
+        let middle = window.min + s.at * window.size();
+        let ring = [(-w, -h), (w, -h), (w, h), (-w, h)]
+            .map(|(x, y)| middle + vec2(x * cos - y * sin, x * sin + y * cos));
+        let ring = rounded_polygon(&ring, 14.0);
+        let body = color(t.glows[g].color);
+        let light = lerp(body, Color32::WHITE, if t.dark { 0.10 } else { 0.35 });
+        let c = [light, body].map(|c| c.gamma_multiply(s.strength));
+        gradient_shape(p, &ring, c, vec2(0.0, 1.0));
+    }
+}
+
+/// The same scene out of focus, for a page that text stands on. It lies still, so it can be
+/// worked out from the shapes instead of blurring a picture of them.
+pub fn haze(p: &Painter, area: Rect, window: Rect, radius: f32, t: &Theme) {
+    light(p, area, window, radius, t, 1.0, Some(0.14));
+}
+
+fn blend(c: &mut [f32; 3], with: Rgb, k: f32) {
+    for (c, w) in c.iter_mut().zip([with.0, with.1, with.2]) {
+        *c += (f32::from(w) - *c) * k;
+    }
 }
 
 /// How far a round corner cuts into a row that is `y` away from the edge.
@@ -56,7 +144,16 @@ fn corner(radius: f32, y: f32) -> f32 {
     radius - (radius * radius - up * up).max(0.0).sqrt()
 }
 
-fn light(p: &Painter, rect: Rect, radius: f32, t: &Theme, alpha: f32) {
+/// Paints the part `rect` of the light in `window`, with the sheets in it if `soft` is given.
+fn light(
+    p: &Painter,
+    rect: Rect,
+    window: Rect,
+    radius: f32,
+    t: &Theme,
+    alpha: f32,
+    soft: Option<f32>,
+) {
     if !t.glass {
         p.rect_filled(rect, radius, color(t.bg_app));
         return;
@@ -73,27 +170,32 @@ fn light(p: &Painter, rect: Rect, radius: f32, t: &Theme, alpha: f32) {
     rows.extend(bend.iter().rev().map(|y| rect.height() - y));
     let mut mesh = Mesh::default();
     mesh.reserve_vertices((X as usize + 1) * rows.len());
-    let aspect = rect.height() / rect.width().max(1.0);
+    let aspect = window.height() / window.width().max(1.0);
     for row in &rows {
         for x in 0..=X {
-            let (u, v) = (x as f32 / X as f32, row / rect.height().max(1.0));
-            let mut c = [
-                f32::from(t.bg_app.0),
-                f32::from(t.bg_app.1),
-                f32::from(t.bg_app.2),
-            ];
+            let cut = corner(radius, row.min(rect.height() - row));
+            let at = pos2(
+                egui::lerp(rect.x_range().shrink(cut), x as f32 / X as f32),
+                rect.top() + row,
+            );
+            let u = (at.x - window.left()) / window.width().max(1.0);
+            let v = (at.y - window.top()) / window.height().max(1.0);
+            let mut c = [t.bg_app.0, t.bg_app.1, t.bg_app.2].map(f32::from);
+            if t.liquid && alpha >= 1.0 {
+                // The wall the sheets lie against.
+                blend(&mut c, t.glows[1].color, WALL);
+            }
             for g in &t.glows {
                 let d = vec2(u - g.x, (v - g.y) * aspect).length() / g.radius.max(0.01);
                 let k = (1.0 - d).clamp(0.0, 1.0);
                 // Eases in and out, so no edge of the light can be seen.
-                let k = k * k * (3.0 - 2.0 * k) * g.strength;
-                for (c, g) in c.iter_mut().zip([g.color.0, g.color.1, g.color.2]) {
-                    *c += (f32::from(g) - *c) * k;
+                blend(&mut c, g.color, k * k * (3.0 - 2.0 * k) * g.strength);
+            }
+            if let Some(soft) = soft {
+                for (s, g) in SHEETS.iter().zip(LIT_BY) {
+                    blend(&mut c, t.glows[g].color, s.covers(vec2(u, v), aspect, soft));
                 }
             }
-            let cut = corner(radius, row.min(rect.height() - row));
-            let x = egui::lerp(rect.x_range().shrink(cut), u);
-            let at = pos2(x, rect.top() + row);
             let c = c.map(|c| c.round() as u8);
             mesh.colored_vertex(
                 at,
@@ -114,10 +216,14 @@ fn light(p: &Painter, rect: Rect, radius: f32, t: &Theme, alpha: f32) {
 /// The kinds of surface. Each lets through as much as its text can bear.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Glass {
-    /// Title bar, tabs, rail and status bar.
+    /// The bars around the page.
     Bar,
+    /// A bar that floats over the page. Each layer is brighter than the one below it.
+    Strip,
     /// The side panel.
     Side,
+    /// The dark capsule of the liquid themes that leads to the panels.
+    Rail,
     /// The source editor, the most solid one, so that code stays easy to read.
     Editor,
     Preview,
@@ -133,29 +239,30 @@ pub enum Glass {
 pub fn fill(t: &Theme, g: Glass) -> Color32 {
     if !t.glass {
         return color(match g {
-            Glass::Bar | Glass::Side => t.bg_surface,
+            Glass::Bar | Glass::Strip | Glass::Side | Glass::Rail => t.bg_surface,
             Glass::Editor | Glass::Preview => t.bg_app,
             Glass::Card | Glass::Float | Glass::Menu | Glass::Dialog => t.bg_raised,
         });
     }
     if t.liquid && g == Glass::Card {
-        return if t.dark {
-            Color32::from_white_alpha(14)
-        } else {
-            Color32::from_white_alpha(150)
-        };
+        return Color32::from_white_alpha(if t.dark { 20 } else { 153 });
+    }
+    if g == Glass::Rail {
+        return rail(t).body.gamma_multiply(0.94);
     }
     let (base, alpha) = match g {
         Glass::Bar if t.liquid => (t.bg_surface, 0.62),
+        Glass::Strip if t.liquid && !t.dark => (t.bg_raised, 0.70),
+        Glass::Strip if t.liquid => (t.bg_surface, 0.62),
         Glass::Side if t.liquid => (t.bg_surface, 0.62),
         Glass::Editor if t.liquid => (t.bg_app, 0.86),
         Glass::Preview if t.liquid => (t.bg_app, 0.83),
-        Glass::Bar => (t.bg_app, 0.45),
+        Glass::Bar | Glass::Strip => (t.bg_app, 0.45),
         Glass::Side => (t.bg_surface, 0.42),
         Glass::Editor => (t.bg_app, 0.72),
         Glass::Preview => (t.bg_app, 0.30),
         Glass::Card => (t.bg_raised, 0.60),
-        Glass::Float | Glass::Menu | Glass::Dialog => (t.bg_raised, 0.97),
+        Glass::Float | Glass::Menu | Glass::Dialog | Glass::Rail => (t.bg_raised, 0.99),
     };
     color(base).gamma_multiply(alpha)
 }
@@ -175,7 +282,7 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
     }
     // Thin and clear where little text stands on it, thick and frosted where more does.
     let m = match g {
-        Glass::Bar => Mix {
+        Glass::Bar | Glass::Strip => Mix {
             blur: 10.0,
             tint: 0.60,
             rim: (11.0, 13.0),
@@ -190,6 +297,14 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
             clear: 0.30,
             shine: 0.65,
             shadow: (0.24, 26.0, 8.0),
+        },
+        Glass::Rail => Mix {
+            blur: 18.0,
+            tint: 0.80,
+            rim: (12.0, 14.0),
+            clear: 0.35,
+            shine: 0.80,
+            shadow: (0.34, 22.0, 8.0),
         },
         Glass::Float => Mix {
             blur: 16.0,
@@ -218,8 +333,10 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
         Glass::Editor | Glass::Preview | Glass::Card => return None,
     };
     let base = match g {
-        Glass::Bar | Glass::Side => t.bg_surface,
-        _ => t.bg_raised,
+        Glass::Strip if !t.dark => color(t.bg_raised),
+        Glass::Bar | Glass::Strip | Glass::Side => color(t.bg_surface),
+        Glass::Rail => rail(t).body,
+        _ => color(t.bg_raised),
     };
     let part = |c: u8| f32::from(c) / 255.0;
     // The other themes keep their calmer look: the same frost with less of a lens.
@@ -231,7 +348,7 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
     let edge = if t.dark { 1.0 } else { 0.0 };
     Some(nsp_glass::Look {
         blur: m.blur,
-        tint: [part(base.0), part(base.1), part(base.2), tint],
+        tint: [part(base.r()), part(base.g()), part(base.b()), tint],
         bend: m.rim.0 * lens,
         band: m.rim.1,
         split: 0.14 * lens,
@@ -247,28 +364,31 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
 
 /// A pane of glass as a shape: real if possible, painted if not.
 pub fn pane(p: &Painter, rect: Rect, radius: f32, t: &Theme, g: Glass) -> Shape {
-    panes(p, &[(rect, radius)], t, g)
+    panes(p, &[(rect, radius, g)], t)
 }
 
-/// Several panes of the same kind that don't cover each other. Cheaper than one by one.
-pub fn panes(p: &Painter, list: &[(Rect, f32)], t: &Theme, g: Glass) -> Shape {
-    if let (Some(engine), Some(look)) = (stage(p.ctx()).engine, recipe(t, g)) {
-        let lit = t.liquid && matches!(g, Glass::Bar | Glass::Side);
-        let pointer = p.ctx().pointer_hover_pos().filter(|_| lit);
-        let make = |&(rect, radius): &(Rect, f32)| nsp_glass::Pane {
-            rect,
-            radius,
-            look,
-            opacity: p.opacity(),
-            pointer: pointer.filter(|q| rect.expand(40.0).contains(*q)),
+/// Several panes that don't cover each other. Cheaper than one by one.
+pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
+    let real = list.iter().all(|x| recipe(t, x.2).is_some());
+    if let Some(engine) = stage(p.ctx()).engine.filter(|_| real) {
+        let make = |&(rect, radius, g): &(Rect, f32, Glass)| {
+            let lit = t.liquid && matches!(g, Glass::Bar | Glass::Strip | Glass::Side);
+            let pointer = p.ctx().pointer_hover_pos().filter(|_| lit);
+            Some(nsp_glass::Pane {
+                rect,
+                radius,
+                look: recipe(t, g)?,
+                opacity: p.opacity(),
+                pointer: pointer.filter(|q| rect.expand(40.0).contains(*q)),
+            })
         };
-        return engine.shape(list.iter().map(make).collect());
+        return engine.shape(list.iter().filter_map(make).collect());
     }
     let line = Stroke::new(1.0, edge(t));
     let mut out = Vec::new();
-    for &(rect, radius) in list {
+    for &(rect, radius, g) in list {
         let (alpha, blur, y) = match g {
-            Glass::Bar | Glass::Side => (0.16, 18, 4),
+            Glass::Bar | Glass::Strip | Glass::Side | Glass::Rail => (0.16, 18, 4),
             Glass::Float | Glass::Menu => (0.45, 32, 10),
             _ => (0.50, 48, 16),
         };
@@ -339,7 +459,203 @@ pub fn edge(t: &Theme) -> Color32 {
     }
 }
 
+/// The lit edge of a clear pane: bright along the top, where the light comes from, and a
+/// third as strong on the other sides. An even line all round would turn the pane into a box.
+pub fn rim(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
+    let (top, side) = if t.dark {
+        (
+            Color32::WHITE.gamma_multiply(0.34),
+            Color32::WHITE.gamma_multiply(0.10),
+        )
+    } else {
+        // White cannot be seen on a bright pane, so the sides are drawn in ink.
+        (Color32::WHITE, color(t.fg_primary).gamma_multiply(0.11))
+    };
+    let soft = 0.5 / p.pixels_per_point();
+    let reach = (rect.height() * 0.3).clamp(4.0, 18.0);
+    let ring = outline(rect, radius);
+    let n = ring.len() as u32;
+    let mut mesh = Mesh::default();
+    for (q, normal) in &ring {
+        let c = lerp(top, side, (q.y - rect.top()) / reach).gamma_multiply(strength);
+        for (depth, c) in [
+            (-soft, Color32::TRANSPARENT),
+            (soft, c),
+            (1.0 - soft, c),
+            (1.0 + soft, Color32::TRANSPARENT),
+        ] {
+            mesh.colored_vertex(*q - *normal * depth, c);
+        }
+    }
+    for i in 0..n {
+        for k in 0..3 {
+            let (a, b) = (4 * i + k, 4 * ((i + 1) % n) + k);
+            mesh.add_triangle(a, a + 1, b);
+            mesh.add_triangle(a + 1, b, b + 1);
+        }
+    }
+    p.add(Shape::mesh(mesh));
+}
+
+/// A clear control: a glass button, a field, the frame of a switch. `hot` lights it up.
+pub fn control(p: &Painter, rect: Rect, radius: f32, t: &Theme, hot: f32) {
+    if t.liquid {
+        let white = if t.dark {
+            0.10 + 0.09 * hot
+        } else {
+            0.62 + 0.34 * hot
+        };
+        p.rect_filled(rect, radius, Color32::WHITE.gamma_multiply(white));
+        rim(p, rect, radius, t, 1.0);
+    } else {
+        card(p, rect, radius, t, Glass::Card);
+        p.rect_filled(rect, radius, lift(t, 0.7 * hot));
+    }
+}
+
+/// The one strong button of a view, or what is chosen. The liquid themes make it of solid ink,
+/// so the accent stays free for where you are; the others use their gradient.
+pub fn solid(p: &Painter, rect: Rect, radius: f32, t: &Theme, hot: f32) {
+    if t.liquid {
+        let shade = if t.dark { 0.10 } else { 0.16 };
+        p.rect_filled(rect, radius, mix(t.fg_primary, t.accent, shade * hot));
+    } else {
+        accent(p, rect, radius, t, hot * 0.10);
+    }
+}
+
+/// Text on [`solid`].
+pub fn on_solid(t: &Theme) -> Color32 {
+    color(if t.liquid { t.bg_app } else { t.gradient_fg })
+}
+
+/// The shadow below something solid that floats: soft, narrow and in the ink of the theme.
+pub fn float_shadow(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
+    let ink = if t.dark {
+        Color32::BLACK
+    } else {
+        color(t.fg_primary)
+    };
+    let shadow = egui::Shadow {
+        offset: [0, 5],
+        blur: 14,
+        spread: 0,
+        color: ink.gamma_multiply(strength),
+    };
+    let from = rect.shrink2(vec2((radius * 0.4).min(8.0), 3.0));
+    p.add(shadow.as_shape(from, radius));
+}
+
+/// The colours of the dark capsule. It is dark by day too, so the way around the window is
+/// always the first thing one finds.
+pub struct Rail {
+    pub top: Color32,
+    pub body: Color32,
+    pub icon: Color32,
+    /// Dark enough for an icon on the orb and for the ground of a name tag.
+    pub deep: Color32,
+}
+
+pub fn rail(t: &Theme) -> Rail {
+    let black = Rgb(0, 0, 0);
+    // A trace of the accent keeps it in the hue of the theme.
+    let warm = |c: Color32| lerp(c, color(t.gradient[1]), 0.12);
+    if t.dark {
+        Rail {
+            top: warm(mix(t.bg_app, t.fg_primary, 0.20)),
+            body: warm(mix(t.bg_app, black, 0.25)),
+            icon: color(t.fg_secondary),
+            deep: mix(t.bg_app, black, 0.35),
+        }
+    } else {
+        Rail {
+            top: warm(mix(t.fg_primary, t.bg_surface, 0.26)),
+            body: warm(mix(t.fg_primary, t.bg_surface, 0.10)),
+            icon: color(t.bg_app),
+            deep: color(t.fg_primary),
+        }
+    }
+}
+
+/// The light, middle and dark of the orb.
+fn orb_colors(t: &Theme) -> [Color32; 3] {
+    let (white, black) = (Rgb(255, 255, 255), Rgb(0, 0, 0));
+    [
+        mix(t.gradient[0], white, 0.76),
+        mix(t.gradient[0], white, 0.24),
+        mix(t.gradient[1], black, 0.14),
+    ]
+}
+
+/// A small glowing ball, lit from above. It marks where you are, and is the only thing in the
+/// window that glows.
+pub fn orb(p: &Painter, rect: Rect, t: &Theme, strength: f32) {
+    const RINGS: u32 = 9;
+    const AROUND: u32 = 40;
+    let [hi, mid, lo] = orb_colors(t);
+    let glow = egui::Shadow {
+        offset: [0, 0],
+        blur: 16,
+        spread: 1,
+        color: mid.gamma_multiply(if t.dark { 0.55 } else { 0.62 } * strength),
+    };
+    p.add(glow.as_shape(rect, rect.width().min(rect.height()) / 2.0));
+    let (middle, half) = (rect.center(), rect.size() / 2.0);
+    let soft = 0.5 / p.pixels_per_point();
+    // Where the light falls, as seen from the middle.
+    let lamp = vec2(0.0, -0.68);
+    let shade = |q: Vec2| {
+        let d = (q - lamp).length() / 1.96;
+        let c = if d < 0.54 {
+            lerp(hi, mid, d / 0.54)
+        } else {
+            lerp(mid, lo, (d - 0.54) / 0.46)
+        };
+        // A bright line along the top and a dark one along the bottom make it round.
+        let edge = ((q.length() - 0.78) / 0.22).clamp(0.0, 1.0);
+        let up = -q.y / q.length().max(0.01);
+        let c = lerp(c, Color32::WHITE, 0.55 * edge * up.max(0.0).powi(2));
+        lerp(c, lo, 0.75 * edge * (-up).max(0.0)).gamma_multiply(strength)
+    };
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(middle, shade(Vec2::ZERO));
+    for ring in 1..=RINGS + 1 {
+        for i in 0..AROUND {
+            let a = std::f32::consts::TAU * i as f32 / AROUND as f32;
+            let n = vec2(a.cos(), a.sin());
+            let (k, c) = if ring > RINGS {
+                (1.0, Color32::TRANSPARENT)
+            } else {
+                let k = ring as f32 / RINGS as f32;
+                (k, shade(n * k))
+            };
+            let out = if ring > RINGS {
+                soft
+            } else if ring == RINGS {
+                -soft
+            } else {
+                0.0
+            };
+            mesh.colored_vertex(middle + n * k * half + n * out, c);
+        }
+    }
+    for i in 0..AROUND {
+        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % AROUND);
+        for ring in 0..RINGS {
+            let (a, b) = (1 + ring * AROUND + i, 1 + ring * AROUND + (i + 1) % AROUND);
+            mesh.add_triangle(a, b, a + AROUND);
+            mesh.add_triangle(b, a + AROUND, b + AROUND);
+        }
+    }
+    p.add(Shape::mesh(mesh));
+}
+
 pub fn card(p: &Painter, rect: Rect, radius: f32, t: &Theme, g: Glass) {
+    if t.liquid {
+        p.rect_filled(rect, radius, fill(t, g));
+        rim(p, rect, radius, t, 0.8);
+        return;
+    }
     p.rect(
         rect,
         radius,
@@ -428,6 +744,16 @@ pub fn accent_colors(t: &Theme) -> [Color32; 2] {
     t.gradient.map(color)
 }
 
+/// The gradient for thin things such as an icon or a line of text. On dark glass the deep end
+/// of the theme's own one would be lost.
+pub fn thin_colors(t: &Theme) -> [Color32; 2] {
+    if t.liquid && t.dark {
+        [color(t.accent), mix(t.gradient[0], t.accent, 0.55)]
+    } else {
+        accent_colors(t)
+    }
+}
+
 /// The theme's own gradient, for buttons and markers.
 pub fn accent(p: &Painter, rect: Rect, radius: f32, t: &Theme, lift: f32) {
     let c = t
@@ -455,7 +781,7 @@ pub fn halo(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
 pub fn gradient_text(p: &Painter, at: Pos2, anchor: Align2, job: LayoutJob, t: &Theme) {
     let galley = p.layout_job(job);
     let rect = anchor.anchor_size(at, galley.size());
-    let [a, b] = accent_colors(t);
+    let [a, b] = thin_colors(t);
     let mut galley = galley;
     let size = galley.size();
     let g = Arc::make_mut(&mut galley);
@@ -492,6 +818,13 @@ mod tests {
         Rgb(m(top.0, below.0), m(top.1, below.1), m(top.2, below.2))
     }
 
+    /// What real glass looks like over one colour.
+    fn tinted(t: &Theme, g: Glass, below: Rgb) -> Rgb {
+        let [r, g, b, a] = recipe(t, g).unwrap().tint;
+        let byte = |c: f32| (c * 255.0).round() as u8;
+        over(Rgb(byte(r), byte(g), byte(b)), a, below)
+    }
+
     const BLACK: Rgb = Rgb(0, 0, 0);
     const WHITE: Rgb = Rgb(255, 255, 255);
 
@@ -518,9 +851,8 @@ mod tests {
                         assert!(k >= 4.5, "{} {g:?} over {desktop:?}: {k:.2}", t.name);
                     }
                 }
-                for g in [Glass::Bar, Glass::Side] {
-                    let l = recipe(t, g).unwrap();
-                    let base = over(t.bg_surface, l.tint[3], room);
+                for g in [Glass::Bar, Glass::Strip, Glass::Side] {
+                    let base = tinted(t, g, room);
                     let most = [
                         (t.fg_primary, 4.5),
                         (t.fg_secondary, 4.5),
@@ -532,6 +864,72 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The painted scene has darker sheets by day and brighter ones by night than its text
+    /// could stand on alone.
+    #[test]
+    fn text_is_readable_over_the_scene() {
+        for t in THEMES.iter().filter(|t| t.liquid) {
+            let wall = over(t.glows[1].color, WALL, t.bg_app);
+            for (s, g) in SHEETS.iter().zip(LIT_BY) {
+                let g = &t.glows[g];
+                let bright = over(g.color, g.strength, wall);
+                for room in [wall, bright, over(g.color, s.strength, bright)] {
+                    for g in [Glass::Editor, Glass::Preview] {
+                        let page = over(t.bg_app, f32::from(fill(t, g).a()) / 255.0, room);
+                        let y = &t.syntax;
+                        for c in [
+                            t.fg_primary,
+                            t.fg_secondary,
+                            t.fg_muted,
+                            y.comment,
+                            y.string,
+                            y.keyword,
+                            y.function,
+                        ] {
+                            let k = c.contrast(page);
+                            assert!(k >= 4.5, "{} {g:?} over {room:?}: {k:.2}", t.name);
+                        }
+                    }
+                    for g in [Glass::Bar, Glass::Strip, Glass::Side] {
+                        let base = tinted(t, g, room);
+                        for (c, floor) in [(t.fg_primary, 4.5), (t.fg_secondary, 4.5)] {
+                            let k = c.contrast(base);
+                            assert!(k >= floor, "{} {g:?} over {room:?}: {k:.2}", t.name);
+                        }
+                        let k = t.fg_muted.contrast(base);
+                        assert!(k >= 3.0, "{} {g:?} muted over {room:?}: {k:.2}", t.name);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The rail is dark in every theme and may lie on anything.
+    #[test]
+    fn the_rail_and_the_orb_show_their_icons() {
+        let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
+        for t in THEMES.iter().filter(|t| t.liquid) {
+            let r = rail(t);
+            let tint = recipe(t, Glass::Rail).unwrap().tint[3];
+            for below in [BLACK, WHITE] {
+                let room = over(t.bg_app, veil(t), below);
+                let k = rgb(r.icon).contrast(over(rgb(r.body), tint, room));
+                assert!(k >= 4.5, "{} over {below:?}: {k:.2}", t.name);
+            }
+            let k = rgb(r.deep).contrast(rgb(orb_colors(t)[1]));
+            assert!(k >= 3.0, "{} orb: {k:.2}", t.name);
+            for c in thin_colors(t) {
+                for g in [Glass::Side, Glass::Dialog] {
+                    let base = tinted(t, g, over(t.glows[1].color, WALL, t.bg_app));
+                    let k = rgb(c).contrast(base);
+                    assert!(k >= 3.0, "{} icon on {g:?}: {k:.2}", t.name);
+                }
+            }
+            let k = rgb(on_solid(t)).contrast(t.fg_primary);
+            assert!(k >= 7.0, "{} solid: {k:.2}", t.name);
         }
     }
 

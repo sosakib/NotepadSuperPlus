@@ -27,13 +27,13 @@ pub mod step {
     /// Corners. What lies inside something round is rounder by the distance to its edge:
     /// a row (8) in a menu (14) that leaves 6 free.
     pub const CHIP: f32 = 6.0;
-    pub const CONTROL: f32 = 8.0;
-    pub const CARD: f32 = 14.0;
-    pub const SHEET: f32 = 18.0;
+    pub const CONTROL: f32 = 10.0;
+    pub const CARD: f32 = 16.0;
+    pub const SHEET: f32 = 22.0;
 
     /// Heights: rows in lists and menus, controls, and large targets.
     pub const LINE: f32 = 28.0;
-    pub const PRESS: f32 = 32.0;
+    pub const PRESS: f32 = 34.0;
     pub const TALL: f32 = 36.0;
 }
 
