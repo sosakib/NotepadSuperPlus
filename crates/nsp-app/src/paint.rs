@@ -7,8 +7,8 @@
 
 use crate::style::{self, color, mix};
 use eframe::egui::{
-    self, Align2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2,
-    text::LayoutJob, vec2,
+    self, Align2, Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
+    Vec2, pos2, text::LayoutJob, vec2,
 };
 use nsp_core::theme::{Rgb, Theme};
 use std::sync::Arc;
@@ -42,12 +42,44 @@ pub fn veil(t: &Theme) -> f32 {
 
 /// Paints the light behind the whole window. `alpha` lets the desktop through.
 pub fn backdrop(p: &Painter, rect: Rect, t: &Theme, alpha: f32) {
-    light(p, rect, rect, 0.0, t, alpha, None);
+    p.add(light(
+        t,
+        Part {
+            alpha,
+            ..Part::of(rect, rect)
+        },
+    ));
+}
+
+/// Paints the light and the sheets in it around a page that covers the rest.
+pub fn scene(p: &Painter, window: Rect, page: Rect, radius: f32, t: &Theme) {
+    let light = light(t, Part::of(window, window));
+    // What the round corners of the page leave free is still painted.
+    let hole = page.shrink(radius).intersect(window);
+    for r in [
+        window.with_max_y(hole.top()),
+        window.with_min_y(hole.bottom()),
+        hole.with_min_x(window.left()).with_max_x(hole.left()),
+        hole.with_min_x(hole.right()).with_max_x(window.right()),
+    ] {
+        if r.is_positive() {
+            let p = p.with_clip_rect(r.intersect(p.clip_rect()));
+            p.add(light.clone());
+            sheets(&p, window, t);
+        }
+    }
 }
 
 /// The same with round corners, for a small picture of a theme.
 pub fn backdrop_rounded(p: &Painter, rect: Rect, radius: f32, t: &Theme) {
-    light(p, rect, rect, radius, t, 1.0, t.liquid.then_some(0.03));
+    p.add(light(
+        t,
+        Part {
+            corners: CornerRadius::same(radius as u8),
+            soft: t.liquid.then_some(0.03),
+            ..Part::of(rect, rect)
+        },
+    ));
 }
 
 /// A large sheet of paper that lies behind the glass of the liquid themes. Glass over a
@@ -108,10 +140,7 @@ impl Sheet {
 }
 
 /// Paints the sheets with sharp edges, lit from above.
-pub fn sheets(p: &Painter, window: Rect, t: &Theme) {
-    if !t.liquid {
-        return;
-    }
+fn sheets(p: &Painter, window: Rect, t: &Theme) {
     for (s, g) in SHEETS.iter().zip(LIT_BY) {
         let (sin, cos) = s.turn.sin_cos();
         let (w, h) = (s.half.x * window.width(), s.half.y * window.height());
@@ -126,10 +155,51 @@ pub fn sheets(p: &Painter, window: Rect, t: &Theme) {
     }
 }
 
-/// The same scene out of focus, for a page that text stands on. It lies still, so it can be
-/// worked out from the shapes instead of blurring a picture of them.
-pub fn haze(p: &Painter, area: Rect, window: Rect, radius: f32, t: &Theme) {
-    light(p, area, window, radius, t, 1.0, Some(0.14));
+/// The same scene out of focus with paper on top, for a page that text stands on. It lies
+/// still, so it can be worked out from the shapes instead of blurring a picture of them. The
+/// paper is mixed in at once, which saves a layer of this size.
+pub fn page(
+    p: &Painter,
+    area: Rect,
+    window: Rect,
+    corners: CornerRadius,
+    paper: Color32,
+    t: &Theme,
+) {
+    p.add(light(
+        t,
+        Part {
+            corners,
+            soft: Some(0.14),
+            paper,
+            ..Part::of(area, window)
+        },
+    ));
+}
+
+/// A part of the light in a window.
+struct Part {
+    rect: Rect,
+    window: Rect,
+    corners: CornerRadius,
+    alpha: f32,
+    /// How soft the edges of the sheets in it are. There are none without it.
+    soft: Option<f32>,
+    /// What lies on top.
+    paper: Color32,
+}
+
+impl Part {
+    fn of(rect: Rect, window: Rect) -> Self {
+        Self {
+            rect,
+            window,
+            corners: CornerRadius::ZERO,
+            alpha: 1.0,
+            soft: None,
+            paper: Color32::TRANSPARENT,
+        }
+    }
 }
 
 fn blend(c: &mut [f32; 3], with: Rgb, k: f32) {
@@ -144,20 +214,19 @@ fn corner(radius: f32, y: f32) -> f32 {
     radius - (radius * radius - up * up).max(0.0).sqrt()
 }
 
-/// Paints the part `rect` of the light in `window`, with the sheets in it if `soft` is given.
-fn light(
-    p: &Painter,
-    rect: Rect,
-    window: Rect,
-    radius: f32,
-    t: &Theme,
-    alpha: f32,
-    soft: Option<f32>,
-) {
+fn light(t: &Theme, part: Part) -> Shape {
+    let Part { rect, window, .. } = part;
     if !t.glass {
-        p.rect_filled(rect, radius, color(t.bg_app));
-        return;
+        return Shape::rect_filled(rect, part.corners, color(t.bg_app));
     }
+    let [nw, ne, sw, se] = [
+        part.corners.nw,
+        part.corners.ne,
+        part.corners.sw,
+        part.corners.se,
+    ]
+    .map(f32::from);
+    let radius = nw.max(ne).max(sw).max(se);
     const X: u32 = 40;
     // More rows where the corners need them.
     const ROWS: usize = 26;
@@ -172,16 +241,18 @@ fn light(
     mesh.reserve_vertices((X as usize + 1) * rows.len());
     let aspect = window.height() / window.width().max(1.0);
     for row in &rows {
+        let up = rect.height() - row;
+        let left = rect.left() + corner(nw, *row).max(corner(sw, up));
+        let right = rect.right() - corner(ne, *row).max(corner(se, up));
         for x in 0..=X {
-            let cut = corner(radius, row.min(rect.height() - row));
             let at = pos2(
-                egui::lerp(rect.x_range().shrink(cut), x as f32 / X as f32),
+                egui::lerp(left..=right, x as f32 / X as f32),
                 rect.top() + row,
             );
             let u = (at.x - window.left()) / window.width().max(1.0);
             let v = (at.y - window.top()) / window.height().max(1.0);
             let mut c = [t.bg_app.0, t.bg_app.1, t.bg_app.2].map(f32::from);
-            if t.liquid && alpha >= 1.0 {
+            if t.liquid && part.alpha >= 1.0 {
                 // The wall the sheets lie against.
                 blend(&mut c, t.glows[1].color, WALL);
             }
@@ -191,15 +262,20 @@ fn light(
                 // Eases in and out, so no edge of the light can be seen.
                 blend(&mut c, g.color, k * k * (3.0 - 2.0 * k) * g.strength);
             }
-            if let Some(soft) = soft {
+            if let Some(soft) = part.soft {
                 for (s, g) in SHEETS.iter().zip(LIT_BY) {
                     blend(&mut c, t.glows[g].color, s.covers(vec2(u, v), aspect, soft));
                 }
             }
+            let through = 1.0 - f32::from(part.paper.a()) / 255.0;
+            let paper = [part.paper.r(), part.paper.g(), part.paper.b()];
+            for (c, over) in c.iter_mut().zip(paper) {
+                *c = *c * through + f32::from(over);
+            }
             let c = c.map(|c| c.round() as u8);
             mesh.colored_vertex(
                 at,
-                Color32::from_rgb(c[0], c[1], c[2]).gamma_multiply(alpha),
+                Color32::from_rgb(c[0], c[1], c[2]).gamma_multiply(part.alpha),
             );
         }
     }
@@ -210,7 +286,7 @@ fn light(
             mesh.add_triangle(i + 1, i + X + 1, i + X + 2);
         }
     }
-    p.add(Shape::mesh(mesh));
+    Shape::mesh(mesh)
 }
 
 /// The kinds of surface. Each lets through as much as its text can bear.

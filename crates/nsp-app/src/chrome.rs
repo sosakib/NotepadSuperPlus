@@ -55,23 +55,18 @@ impl NspApp {
     pub fn draw(&mut self, ui: &mut Ui, frame: &eframe::Frame) {
         let full = ui.ctx().content_rect();
         let t = self.theme;
-        let alpha = if self.shows_desktop() {
-            paint::veil(t)
-        } else {
-            1.0
-        };
-        paint::backdrop(ui.painter(), full, t, alpha);
-        // The desktop is a better scene than any that could be painted.
-        if !self.shows_desktop() {
-            paint::sheets(ui.painter(), full, t);
-        }
         self.side.set_narrow(full.width() < NARROW);
         let z = self.zones(ui.ctx(), full);
+        // The desktop is a better scene than any that could be painted.
+        if self.shows_desktop() {
+            paint::backdrop(ui.painter(), full, t, paint::veil(t));
+        } else if t.liquid {
+            paint::scene(ui.painter(), full, z.page, step::SHEET, t);
+        } else {
+            paint::backdrop(ui.painter(), full, t, 1.0);
+        }
 
         // The page comes first. Glass can only bend what is already there.
-        if t.liquid && !self.shows_desktop() {
-            paint::haze(ui.painter(), z.page, full, step::SHEET, t);
-        }
         let mut below = ui.new_child(UiBuilder::new().id_salt("page").max_rect(z.page));
         if t.liquid {
             // The text stops just before the round corners would cut it.
@@ -590,7 +585,7 @@ impl NspApp {
     // ---- Panes ----
 
     /// The surface text stands on.
-    fn surface(&self, ui: &Ui, r: Rect, page: Rect, g: Glass) {
+    pub fn surface(&self, ui: &Ui, r: Rect, page: Rect, fill: Color32) {
         let round = |x: f32, y: f32| {
             let corner = self.theme.liquid && r.contains(pos2(x, y));
             if corner { step::SHEET as u8 } else { 0 }
@@ -602,8 +597,13 @@ impl NspApp {
             sw: round(inner.left(), inner.bottom()),
             se: round(inner.right(), inner.bottom()),
         };
-        ui.painter()
-            .rect_filled(r, corners, paint::fill(self.theme, g));
+        let p = ui.painter();
+        if self.theme.liquid && !self.shows_desktop() {
+            let window = ui.ctx().content_rect();
+            paint::page(p, r, window, corners, fill, self.theme);
+        } else {
+            p.rect_filled(r, corners, fill);
+        }
     }
 
     /// Draws the page and returns where the source is, if it is shown. `ui` is not cut to
@@ -629,10 +629,10 @@ impl NspApp {
         };
         let (left, right) = (page.with_max_x(at), page.with_min_x(at));
         if mode != ViewMode::Preview {
-            self.surface(ui, left, page, Glass::Editor);
+            self.surface(ui, left, page, paint::fill(t, Glass::Editor));
         }
         if split || mode == ViewMode::Preview {
-            self.surface(ui, right, page, Glass::Preview);
+            self.surface(ui, right, page, paint::fill(t, Glass::Preview));
         }
         // A notice moves the text down, but stays below the tabs.
         let notice = self.current().is_some_and(|d| d.conflict || d.lossy);

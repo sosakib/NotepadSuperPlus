@@ -57,6 +57,9 @@ impl NspApp {
             (icons::ELLIPSIS, "More", None),
             (icons::SHARE, "Export document", Some(CommandId::Export)),
         ] {
+            if id.is_some() && self.docs.is_empty() {
+                continue;
+            }
             let (size, step) = if t.liquid { (36.0, 44.0) } else { (32.0, 36.0) };
             let b = Rect::from_center_size(pos2(right - size / 2.0, y), Vec2::splat(size));
             right -= step;
@@ -302,6 +305,7 @@ impl NspApp {
             .align(RectAlign::BOTTOM_END)
             .gap(6.0)
             .width(320.0);
+        let empty = self.docs.is_empty();
         let r = menu(popup, t, |ui| {
             let mut run = None;
             for (i, c, id) in [
@@ -320,6 +324,10 @@ impl NspApp {
                 (3, icons::SETTINGS, CommandId::Settings),
                 (3, icons::INFO, CommandId::About),
             ] {
+                // Saving and searching need something to save and search.
+                if empty && matches!(i, 1 | 2) {
+                    continue;
+                }
                 if i > 0 && run_starts(id) {
                     separator(ui, t);
                 }

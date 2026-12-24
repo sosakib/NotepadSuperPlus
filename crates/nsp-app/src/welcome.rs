@@ -17,9 +17,8 @@ const HERO: f32 = 42.0;
 impl NspApp {
     pub fn welcome(&mut self, back: &Ui, ui: &mut Ui, page: Rect, pad: [f32; 2]) {
         let t = self.theme;
-        let radius = if t.liquid { step::SHEET } else { 0.0 };
         let fill = paint::fill(t, Glass::Preview).gamma_multiply(0.7);
-        back.painter().rect_filled(page, radius, fill);
+        self.surface(back, page, page, fill);
         let r = Rect::from_min_max(page.min + vec2(0.0, pad[0]), page.max - vec2(0.0, pad[1]));
         let mut ui = ui.new_child(UiBuilder::new().id_salt("welcome").max_rect(r));
         egui::ScrollArea::vertical().auto_shrink(false).show(&mut ui, |ui| {
