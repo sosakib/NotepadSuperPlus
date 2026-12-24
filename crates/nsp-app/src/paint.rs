@@ -24,6 +24,8 @@ pub struct Stage {
     pub engine: Option<nsp_glass::Glass>,
     /// The blurred desktop shows behind the window.
     pub desktop: bool,
+    /// Someone asked for less transparency.
+    pub solid: bool,
 }
 
 pub fn stage(ctx: &egui::Context) -> Stage {
@@ -343,6 +345,17 @@ pub fn fill(t: &Theme, g: Glass) -> Color32 {
     color(base).gamma_multiply(alpha)
 }
 
+/// What a pane is painted with where there is no real glass. A thin tint only works with the
+/// blur below it: without one, text would show behind the text on a bar.
+fn painted(t: &Theme, g: Glass, solid: bool) -> Color32 {
+    let tint = fill(t, g);
+    if solid || g == Glass::Strip {
+        tint.to_opaque()
+    } else {
+        tint
+    }
+}
+
 /// The recipe for real glass, if this surface is made of it in this theme.
 pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
     if !t.glass || !(t.liquid || matches!(g, Glass::Float | Glass::Menu | Glass::Dialog)) {
@@ -446,7 +459,8 @@ pub fn pane(p: &Painter, rect: Rect, radius: f32, t: &Theme, g: Glass) -> Shape 
 /// Several panes that don't cover each other. Cheaper than one by one.
 pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
     let real = list.iter().all(|x| recipe(t, x.2).is_some());
-    if let Some(engine) = stage(p.ctx()).engine.filter(|_| real) {
+    let Stage { engine, solid, .. } = stage(p.ctx());
+    if let Some(engine) = engine.filter(|_| real) {
         let make = |&(rect, radius, g): &(Rect, f32, Glass)| {
             let lit = t.liquid && matches!(g, Glass::Bar | Glass::Strip | Glass::Side);
             let pointer = p.ctx().pointer_hover_pos().filter(|_| lit);
@@ -475,8 +489,14 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
             color: Color32::BLACK.gamma_multiply(alpha * if t.dark { 1.0 } else { 0.4 }),
         };
         out.push(shadow.as_shape(rect, radius).into());
-        let body = egui::epaint::RectShape::new(rect, radius, fill(t, g), line, StrokeKind::Inside);
-        out.push(body.into());
+        let body = painted(t, g, solid);
+        out.push(Shape::Rect(egui::epaint::RectShape::new(
+            rect,
+            radius,
+            body,
+            line,
+            StrokeKind::Inside,
+        )));
     }
     Shape::Vec(out)
 }
@@ -939,6 +959,25 @@ mod tests {
                         assert!(k >= floor, "{} {g:?} over {desktop:?}: {k:.2}", t.name);
                     }
                 }
+            }
+        }
+    }
+
+    /// Without blur, whatever scrolls below a bar must not show between its words.
+    #[test]
+    fn painted_bars_hide_the_text_below_them() {
+        for t in THEMES.iter().filter(|t| t.liquid) {
+            assert_eq!(painted(t, Glass::Strip, false).a(), 255, "{}", t.name);
+            for g in [Glass::Bar, Glass::Strip, Glass::Side, Glass::Rail] {
+                let solid = painted(t, g, true);
+                assert_eq!(solid.a(), 255, "{} {g:?}", t.name);
+                let below = Rgb(solid.r(), solid.g(), solid.b());
+                let fg = if g == Glass::Rail {
+                    continue;
+                } else {
+                    t.fg_muted
+                };
+                assert!(fg.contrast(below) >= 3.0, "{} {g:?}", t.name);
             }
         }
     }

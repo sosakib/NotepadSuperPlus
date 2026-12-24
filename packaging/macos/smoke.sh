@@ -51,6 +51,8 @@ quits() {
 quits
 
 # Real glass, drawn with Metal whatever the machine is.
+# The machines of GitHub ask for less transparency, which would switch it off.
+defaults write com.apple.universalaccess reduceTransparency -bool false || true
 echo 'theme = "liquid-glass"' > "$data/config.toml"
 NSP_GLASS=on NSP_LOG=info "$app/Contents/MacOS/notepad-super-plus" packaging/demo.md 2> "$out/macos-glass-log.txt" &
 sleep 6

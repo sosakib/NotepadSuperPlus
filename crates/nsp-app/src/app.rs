@@ -1615,9 +1615,10 @@ impl NspApp {
         let mut stage = paint::stage(&self.ctx);
         let (engine, solid) = (&self.engine, self.less_transparency());
         let on = engine.is_some() && !solid;
-        if stage.engine.is_some() != on || stage.desktop != want.0 {
+        if stage.engine.is_some() != on || stage.desktop != want.0 || stage.solid != solid {
             stage.engine = engine.clone().filter(|_| on);
             stage.desktop = want.0;
+            stage.solid = solid;
             paint::set_stage(&self.ctx, stage);
         }
     }

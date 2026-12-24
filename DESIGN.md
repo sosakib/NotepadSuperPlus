@@ -88,8 +88,8 @@ always knows what lies on top.
 
 | If | then |
 |---|---|
-| there is no graphics card | the panes are painted: the same colours and edges, without blur |
-| the system asks for less transparency, or *Reduce transparency* is on | panes are nearly solid, and the desktop stays out |
+| there is no graphics card | the panes are painted: the same colours and edges, without blur. What lies over text is solid |
+| the system asks for less transparency, or *Reduce transparency* is on | every pane is solid, and the desktop stays out |
 | the system can't blur the desktop | the window paints a scene of its own |
 
 `NSP_GLASS=on` or `off` and `NSP_DESKTOP=on` or `off` decide it by hand, for tests.
