@@ -1,6 +1,18 @@
 # Notepad Super Plus — Master Execution Roadmap
 
-> **This was the plan for version 1.** Version 2 works differently: [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+## After 2.0
+
+What version 2 can't do yet. Nothing here has a date or is promised, and help is welcome.
+
+- Signed packages, so that Windows and macOS don't warn at the first start
+- Right to left text that joins and flows correctly in the editor, as it does in the preview
+- Export as PDF
+- Math and Mermaid diagrams in the preview
+
+---
+
+> **Everything below was the plan for version 1** and is kept for the record. Version 2 works
+> differently: [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
 
 **Strategy:** Windows-first to a production-ready v1.0, then a separate macOS migration milestone.
 **Architectural rule:** no Windows-only hacks — cross-platform design, Windows-only *implementation target*. Every abstraction that touches the OS is written so macOS/Linux slot in later with minimal effort.

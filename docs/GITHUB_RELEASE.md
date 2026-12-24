@@ -3,7 +3,8 @@
 1. **Prepare** on a branch: set `version` in [`Cargo.toml`](../Cargo.toml) (it is the only place),
    run `cargo check` so that `Cargo.lock` follows, date the section in `CHANGELOG.md`, update the
    links at its end, set the date in `packaging/linux/metainfo.xml`, and rewrite
-   [`RELEASE_NOTES.md`](RELEASE_NOTES.md), which becomes the text of the release.
+   [`RELEASE_NOTES.md`](RELEASE_NOTES.md), which becomes the text of the release. For 2.0.0, also
+   take the note about the missing packages out of the [`README.md`](../README.md).
 2. **Merge** when every check is green. They have installed and used the packages on all three
    systems. Look at the pictures they took, under *Artifacts* of the run.
 3. **Tag** the merged commit:

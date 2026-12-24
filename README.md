@@ -14,12 +14,18 @@ Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 
 [**Download**](https://github.com/sosakib/NotepadSuperPlus/releases) ·
 [Install](docs/INSTALL.md) ·
+[Themes](#themes) ·
 [What's new in 2.0](docs/RELEASE_NOTES.md) ·
 [Contribute](CONTRIBUTING.md)
 
-<img src="assets/screenshots/split-view.webp" alt="A travel plan in Markdown on the left and its preview on the right, on a dark background that glows orange and violet" width="900">
+<img src="assets/screenshots/themes/miami-sunset.webp" alt="A travel plan in Markdown on the left and its preview on the right, on a dark background that glows orange and violet" width="900">
 
 </div>
+
+> [!NOTE]
+> **Version 2 is ready in the source, and its packages come with the next release.** The newest
+> download today is 1.0.1, for Windows only and with the old look. To use version 2 now,
+> [build it](#build-it). It takes one command.
 
 ## Why
 
@@ -58,26 +64,92 @@ is a pleasure to look at.
 
 On a Mac, use `⌘` instead of `Ctrl`.
 
+## A look around
+
+<table>
+<tr>
+<td width="50%"><a href="assets/screenshots/welcome.webp"><img src="assets/screenshots/welcome.webp" alt="The start page, with recent files and shortcuts"></a><br><b>Start</b><br><sub>Recent files and the shortcuts worth knowing</sub></td>
+<td width="50%"><a href="assets/screenshots/code.webp"><img src="assets/screenshots/code.webp" alt="A Python file with coloured code, beside a folder with files of many types"></a><br><b>Code</b><br><sub>About 200 languages</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="assets/screenshots/find.webp"><img src="assets/screenshots/find.webp" alt="A search card over the text, with every match marked"></a><br><b>Find and replace</b><br><sub>Regular expressions, whole words, all at once</sub></td>
+<td width="50%"><a href="assets/screenshots/search.webp"><img src="assets/screenshots/search.webp" alt="Matches from five files, grouped by file"></a><br><b>Search a folder</b><br><sub>Results while you type</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="assets/screenshots/outline.webp"><img src="assets/screenshots/outline.webp" alt="The headings of a document beside its preview"></a><br><b>Outline</b><br><sub>Jump to any heading</sub></td>
+<td width="50%"><a href="assets/screenshots/palette.webp"><img src="assets/screenshots/palette.webp" alt="A list of commands with their shortcuts"></a><br><b>Command palette</b><br><sub>Every command, a few letters away</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="assets/screenshots/settings.webp"><img src="assets/screenshots/settings.webp" alt="The settings, with a small picture of each theme"></a><br><b>Settings</b><br><sub>Themes, fonts and shortcuts. Saved as you go</sub></td>
+<td width="50%"><a href="assets/screenshots/export.webp"><img src="assets/screenshots/export.webp" alt="Three choices: web page, Markdown, plain text"></a><br><b>Export</b><br><sub>A web page in a single file</sub></td>
+</tr>
+</table>
+
 ## Themes
 
 Twelve themes of glass and light, eight dark and four bright, and the ten calm classics of
 version 1. The contrast of every one is measured by a test. *Match the system* follows the light
 and dark setting of your computer.
 
+<div align="center">
+<img src="assets/screenshots/one-window.webp" alt="One window cut into twelve slanted strips, each in another theme" width="900">
+</div>
+
+### Glass
+
+Click a picture to see it in full size.
+
 <table>
 <tr>
-<td width="50%"><img src="assets/screenshots/preview.webp" alt="The preview alone, on dark teal"><br><sub><b>Aurora</b></sub></td>
-<td width="50%"><img src="assets/screenshots/light.webp" alt="Text and preview, on warm white"><br><sub><b>Daybreak</b></sub></td>
+<td width="33%"><a href="assets/screenshots/themes/miami-sunset.webp"><img src="assets/screenshots/themes/miami-sunset.webp" alt="The app in the theme Miami Sunset"></a><br><b>Miami Sunset</b><br><sub>Orange to pink over deep plum</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/aurora.webp"><img src="assets/screenshots/themes/aurora.webp" alt="The app in the theme Aurora"></a><br><b>Aurora</b><br><sub>Teal to violet over midnight</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/ocean-glass.webp"><img src="assets/screenshots/themes/ocean-glass.webp" alt="The app in the theme Ocean Glass"></a><br><b>Ocean Glass</b><br><sub>Azure to cyan over deep navy</sub></td>
 </tr>
 <tr>
-<td><img src="assets/screenshots/code.webp" alt="A Python file, on deep blue"><br><sub><b>Ocean Glass</b></sub></td>
-<td><img src="assets/screenshots/search.webp" alt="Search results from several files, on dark green"><br><sub><b>Emerald Mist</b></sub></td>
+<td width="33%"><a href="assets/screenshots/themes/ultraviolet.webp"><img src="assets/screenshots/themes/ultraviolet.webp" alt="The app in the theme Ultraviolet"></a><br><b>Ultraviolet</b><br><sub>Violet to magenta over ink</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/emerald-mist.webp"><img src="assets/screenshots/themes/emerald-mist.webp" alt="The app in the theme Emerald Mist"></a><br><b>Emerald Mist</b><br><sub>Green to lime over dark forest</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/rose-quartz.webp"><img src="assets/screenshots/themes/rose-quartz.webp" alt="The app in the theme Rose Quartz"></a><br><b>Rose Quartz</b><br><sub>Pink to peach over wine</sub></td>
 </tr>
 <tr>
-<td><img src="assets/screenshots/themes.webp" alt="The theme menu, on violet"><br><sub><b>Ultraviolet</b></sub></td>
-<td><img src="assets/screenshots/palette.webp" alt="The command palette, on dark rose"><br><sub><b>Rose Quartz</b></sub></td>
+<td width="33%"><a href="assets/screenshots/themes/golden-hour.webp"><img src="assets/screenshots/themes/golden-hour.webp" alt="The app in the theme Golden Hour"></a><br><b>Golden Hour</b><br><sub>Amber to coral over warm umber</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/graphite.webp"><img src="assets/screenshots/themes/graphite.webp" alt="The app in the theme Graphite"></a><br><b>Graphite</b><br><sub>Silver over near black</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/daybreak.webp"><img src="assets/screenshots/themes/daybreak.webp" alt="The app in the theme Daybreak"></a><br><b>Daybreak</b><br><sub>Peach and pink light glass</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/glacier.webp"><img src="assets/screenshots/themes/glacier.webp" alt="The app in the theme Glacier"></a><br><b>Glacier</b><br><sub>Ice blue light glass</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/lilac-cloud.webp"><img src="assets/screenshots/themes/lilac-cloud.webp" alt="The app in the theme Lilac Cloud"></a><br><b>Lilac Cloud</b><br><sub>Violet and rose light glass</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/mint-paper.webp"><img src="assets/screenshots/themes/mint-paper.webp" alt="The app in the theme Mint Paper"></a><br><b>Mint Paper</b><br><sub>Soft green light glass</sub></td>
 </tr>
 </table>
+
+### Classics
+
+<details>
+<summary>Show the ten themes of version 1</summary>
+<br>
+
+<table>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/apple-dark.webp"><img src="assets/screenshots/themes/apple-dark.webp" alt="The app in the theme Apple Dark"></a><br><b>Apple Dark</b><br><sub>Refined navy and slate dark mode</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/apple-light.webp"><img src="assets/screenshots/themes/apple-light.webp" alt="The app in the theme Apple Light"></a><br><b>Apple Light</b><br><sub>Clean, crisp light aesthetic</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/midnight-blue.webp"><img src="assets/screenshots/themes/midnight-blue.webp" alt="The app in the theme Midnight Blue"></a><br><b>Midnight Blue</b><br><sub>Deep blue developer theme</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/github.webp"><img src="assets/screenshots/themes/github.webp" alt="The app in the theme GitHub Inspired"></a><br><b>GitHub Inspired</b><br><sub>Professional documentation palette</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/nord.webp"><img src="assets/screenshots/themes/nord.webp" alt="The app in the theme Nord Inspired"></a><br><b>Nord Inspired</b><br><sub>Cool arctic dark mode</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/catppuccin.webp"><img src="assets/screenshots/themes/catppuccin.webp" alt="The app in the theme Catppuccin Inspired"></a><br><b>Catppuccin Inspired</b><br><sub>Soft pastel aesthetic</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/everforest.webp"><img src="assets/screenshots/themes/everforest.webp" alt="The app in the theme Everforest"></a><br><b>Everforest</b><br><sub>Warm forest greens, easy at night</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/solarized-light.webp"><img src="assets/screenshots/themes/solarized-light.webp" alt="The app in the theme Solarized Light"></a><br><b>Solarized Light</b><br><sub>Warm paper tones for bright rooms</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/monochrome.webp"><img src="assets/screenshots/themes/monochrome.webp" alt="The app in the theme Minimal Monochrome"></a><br><b>Minimal Monochrome</b><br><sub>No colour but your text</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/high-contrast.webp"><img src="assets/screenshots/themes/high-contrast.webp" alt="The app in the theme High Contrast"></a><br><b>High Contrast</b><br><sub>The strongest contrast there is</sub></td>
+</tr>
+</table>
+
+</details>
 
 ## An icon for every file
 
@@ -105,6 +177,7 @@ crates/nsp-core   files, text, Markdown, search. No window, no unsafe code
 crates/nsp-app    the window
 tools/            draws the icons and builds the packages
 packaging/        installers, and a test that uses them
+vendor/           one drawing library with a small fix, explained in its README
 ```
 
 ## Contributing

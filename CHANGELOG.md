@@ -9,7 +9,7 @@ and hand-curated before each release (see [docs/14_Git_Workflow.md](docs/14_Git_
 
 ## [Unreleased]
 
-## [2.0.0]
+## [2.0.0] (not released yet)
 
 The app was written again from the ground up, in Rust and nothing else, and got a new look.
 It isn't a web page in a window any more. How it is built: [docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md).

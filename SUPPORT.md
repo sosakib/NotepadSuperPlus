@@ -10,7 +10,7 @@ Most questions are answered in the docs:
 | What's in this release? What isn't? | [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) |
 | How do I build from source? | [docs/BUILD.md](docs/BUILD.md) |
 | How does version 2 work inside? | [docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md) |
-| What's planned next? | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| What's still missing? | [docs/ROADMAP.md](docs/ROADMAP.md#after-20) |
 
 ## Known limitations
 
