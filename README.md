@@ -16,10 +16,10 @@ Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 [**Download**](https://github.com/sosakib/NotepadSuperPlus/releases) ·
 [Install](docs/INSTALL.md) ·
 [Themes](#themes) ·
-[What's new in 2.0](docs/RELEASE_NOTES.md) ·
+[What's new](CHANGELOG.md) ·
 [Contribute](CONTRIBUTING.md)
 
-<img src="assets/screenshots/themes/miami-sunset.webp" alt="A travel plan in Markdown on the left and its preview on the right, on a dark background that glows orange and violet" width="900">
+<img src="assets/screenshots/desktop.webp" alt="The app as dark glass over an evening sky with hills, which shine through its panels. A travel plan in Markdown on the left, its preview on the right" width="900">
 
 </div>
 
@@ -43,7 +43,8 @@ is a pleasure to look at.
 
 - An explorer for folders, with creating, renaming, duplicating and moving to the recycle bin
 - Search in a whole folder while you type, which respects `.gitignore`
-- An outline of the document, and a palette with every command (`Ctrl+Shift+P`)
+- Any file of the folder a few letters away (`Ctrl+P`), and every command as well (`Ctrl+Shift+P`)
+- An outline of the document
 - Open tabs, places and the folder come back at the next start
 
 **Looking after your files**
@@ -83,17 +84,40 @@ On a Mac, use `⌘` instead of `Ctrl`.
 
 ## Themes
 
-Twelve themes of glass and light, eight dark and four bright, and the ten calm classics of
-version 1. The contrast of every one is measured by a test. *Match the system* follows the light
-and dark setting of your computer.
+There are 28: six of liquid glass, twelve that glow, and the ten calm classics of version 1. The
+contrast of every one is measured by a test. *Match the system* follows the light and dark setting
+of your computer. Click a picture to see it in full size.
+
+### Liquid glass
+
+Real glass. It blurs and bends what lies below it, so text melts away under the bars as it
+scrolls. On Windows 11, macOS and KDE the desktop shines through the window. Without a graphics
+card, or with *Reduce transparency*, the same look is painted in solid colours.
+
+<table>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/liquid-glass.webp"><img src="assets/screenshots/themes/liquid-glass.webp" alt="The app in the theme Liquid Glass"></a><br><b>Liquid Glass</b><br><sub>Clear glass that bends the light behind it</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/liquid-glass-light.webp"><img src="assets/screenshots/themes/liquid-glass-light.webp" alt="The app in the theme Liquid Glass Light"></a><br><b>Liquid Glass Light</b><br><sub>The same clear glass on a bright day</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/claret.webp"><img src="assets/screenshots/themes/claret.webp" alt="The app in the theme Claret"></a><br><b>Claret</b><br><sub>Rose glass in a warm room, all in one hue</sub></td>
+</tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/claret-night.webp"><img src="assets/screenshots/themes/claret-night.webp" alt="The app in the theme Claret Night"></a><br><b>Claret Night</b><br><sub>The same room after dark</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/tide.webp"><img src="assets/screenshots/themes/tide.webp" alt="The app in the theme Tide"></a><br><b>Tide</b><br><sub>Sea glass by a bright window</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/dusk.webp"><img src="assets/screenshots/themes/dusk.webp" alt="The app in the theme Dusk"></a><br><b>Dusk</b><br><sub>Deep blue glass for late hours</sub></td>
+</tr>
+</table>
+
+<div align="center">
+<a href="assets/screenshots/desktop-light.webp"><img src="assets/screenshots/desktop-light.webp" alt="Liquid Glass Light over the same evening sky. The panels are bright and frosted, and the colours of the sky come through" width="900"></a>
+<br><sub>Liquid Glass Light over a sunset</sub>
+</div>
+
+### Glow
 
 <div align="center">
 <img src="assets/screenshots/one-window.webp" alt="One window cut into twelve slanted strips, each in another theme" width="900">
 </div>
-
-### Glass
-
-Click a picture to see it in full size.
+<br>
 
 <table>
 <tr>
@@ -166,10 +190,12 @@ cargo run --release -- README.md
 ```
 
 What each system needs besides, and how the packages are made, is in [docs/BUILD.md](docs/BUILD.md).
-How the program works inside is in [docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md).
+How the program works inside is in [docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md), and why it
+looks the way it does in [DESIGN.md](DESIGN.md).
 
 ```
 crates/nsp-core   files, text, Markdown, search. No window, no unsafe code
+crates/nsp-glass  the glass: blur, bending and light on the graphics card
 crates/nsp-app    the window
 tools/            draws the icons and builds the packages
 packaging/        installers, and a test that uses them

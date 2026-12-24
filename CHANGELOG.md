@@ -9,6 +9,24 @@ and hand-curated before each release (see [docs/14_Git_Workflow.md](docs/14_Git_
 
 ## [Unreleased]
 
+### Added
+- **Six themes of liquid glass**: Liquid Glass, Liquid Glass Light, Claret, Claret Night, Tide and
+  Dusk. Panels blur, bend and light up what lies below them. On Windows 11, macOS and KDE the
+  desktop shines through. Without a graphics card, or when the system asks for less transparency,
+  the glass is painted instead. All older themes are still there, with their colours.
+- **Go to File** (`Ctrl+P`): any file of the open folder, a few letters away. It is also in the
+  header.
+- *Reduce motion* and *Reduce transparency* in the settings. If the system asks for either, the app
+  follows without being told.
+- [DESIGN.md](DESIGN.md), which says how the app should look and why.
+
+### Changed
+- What one presses is a pill or a circle now, and one solid button leads each view.
+- The themes are sorted into groups, in the settings and in the menu, which opens at the
+  current one.
+- Menus and the header leave out what needs a document while none is open.
+- Menus, dialogs and the find card of the glass themes blur what is below them.
+
 ## [2.0.0] — 2026-12-24
 
 The app was written again from the ground up, in Rust and nothing else, and got a new look.

@@ -16,7 +16,16 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-What each system needs is in [docs/BUILD.md](docs/BUILD.md).
+What each system needs is in [docs/BUILD.md](docs/BUILD.md). Before changing how something looks,
+read [DESIGN.md](DESIGN.md).
+
+If you work with Claude Code, the project asks for one skill, [unslop](https://github.com/heydamir/unslop),
+which spots designs that look generic. Add it once:
+
+```bash
+claude plugin marketplace add heydamir/unslop
+claude plugin install unslop@heydamir --scope project
+```
 
 ## Ground rules
 
