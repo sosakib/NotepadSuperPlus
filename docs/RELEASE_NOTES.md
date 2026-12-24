@@ -6,6 +6,8 @@ Version 1 was a web page in a window. Version 2 is written in Rust from top to b
 its own interface. It starts sooner, uses a little less memory, and stays quick in files of a
 hundred megabytes. [What was measured](https://github.com/sosakib/NotepadSuperPlus/blob/main/docs/22_Rust_Rewrite.md#measured)
 
+![One window in twelve themes](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/one-window.webp)
+
 ## New
 
 **The look.** Twelve glass themes with glowing backgrounds, translucent panels and gradients:

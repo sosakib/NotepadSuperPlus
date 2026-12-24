@@ -19,6 +19,6 @@
   <url type="bugtracker">https://github.com/sosakib/NotepadSuperPlus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="@VERSION@" date="2026-12-23"/>
+    <release version="@VERSION@" date="2026-12-24"/>
   </releases>
 </component>

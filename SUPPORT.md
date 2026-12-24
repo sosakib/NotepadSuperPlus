@@ -20,7 +20,7 @@ These are already known — no need to report them:
 - Math, Mermaid diagrams and PDF export are **not implemented**.
 - Right to left text is shown letter by letter in the editor. The preview shows it correctly.
 
-The full list is in the [release notes](docs/RELEASE_NOTES.md#known-limitations).
+The full list is in the [release notes](docs/RELEASE_NOTES.md#good-to-know).
 
 ## Reporting a bug
 
