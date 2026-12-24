@@ -25,7 +25,7 @@ Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 > [!NOTE]
 > **Version 2 is ready in the source, and its packages come with the next release.** The newest
 > download today is 1.0.1, for Windows only and with the old look. To use version 2 now,
-> [build it](#build-it). It takes one command.
+> [build it](#build-it). With Rust installed, that is one command.
 
 ## Why
 
