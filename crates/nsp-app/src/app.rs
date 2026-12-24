@@ -5,11 +5,14 @@
 //! threads and comes back as a [`Msg`]. Writes go through one queue, so they land in the
 //! order they were asked for.
 
-use crate::dialogs::{Dialog, Palette, SettingsTab};
+use crate::desktop::{self, Wishes};
+use crate::dialogs::{Dialog, SettingsTab};
 use crate::doc::{Doc, file_name};
 use crate::editor::{Look, Marks};
 use crate::images::Images;
 use crate::instance;
+use crate::paint;
+use crate::palette::Palette;
 use crate::sidebar::{Panel, Side};
 use crate::style;
 use eframe::egui::{self, Context, Key, Modifiers, Rect, Ui, ViewportCommand};
@@ -74,6 +77,7 @@ pub enum Msg {
     Arrived(Vec<PathBuf>),
     Font(String, Option<(Vec<u8>, u32)>),
     FontList(Vec<String>),
+    AllFiles(Vec<PathBuf>),
     /// The system wants the app to quit, and something is unsaved.
     #[cfg(target_os = "macos")]
     Quit,
@@ -227,6 +231,8 @@ pub struct Options {
     pub listener: Option<interprocess::local_socket::Listener>,
     /// There is no earlier window whose place could be used again.
     pub first_start: bool,
+    /// The window can show what is behind it.
+    pub sees_desktop: bool,
     /// When the program started, and the file to write the startup time to.
     pub bench: Option<(Instant, PathBuf)>,
 }
@@ -250,9 +256,18 @@ pub struct NspApp {
     drafts: Arc<DraftStore>,
     drafts_due: Instant,
     pub theme: &'static Theme,
-    themed: bool,
+    /// The theme and the kind of motion the toolkit was last set up for.
+    styled: Option<(&'static str, bool)>,
+    engine: Option<nsp_glass::Glass>,
     pub mode: ViewMode,
     pub side: Side,
+    /// The names in the open folder, as of the last time someone looked for one.
+    pub all_files: Arc<Vec<PathBuf>>,
+    wishes: Wishes,
+    /// The window was made so that the desktop can show through it.
+    sees_desktop: bool,
+    /// What was last asked of the system: whether to blur, and in which tone.
+    blurred: Option<(bool, bool)>,
     pub images: Images,
     pub finder: Finder,
     pub dialog: Option<Dialog>,
@@ -296,6 +311,23 @@ fn logo(ctx: &Context) -> Option<egui::TextureHandle> {
     Some(ctx.load_texture("logo", img, opts))
 }
 
+/// The engine for real glass, where there is a graphics card. `NSP_GLASS=on` and `off`
+/// decide it by hand.
+fn glass(cc: &eframe::CreationContext<'_>) -> Option<nsp_glass::Glass> {
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let able = nsp_glass::Glass::supported(cc.gl.as_ref()?);
+    #[cfg(any(windows, target_os = "macos"))]
+    let able = nsp_glass::Glass::supported(cc.wgpu_render_state.as_ref()?);
+    let on = match std::env::var("NSP_GLASS").as_deref() {
+        Ok("on") => true,
+        Ok("off") => false,
+        _ => able
+            .inspect_err(|e| tracing::info!("glass is painted: {e}"))
+            .is_ok(),
+    };
+    on.then(nsp_glass::Glass::default)
+}
+
 /// A path for reading, with `~` for the home folder where people write it like that.
 fn short(path: &Path) -> String {
     if !cfg!(windows)
@@ -308,7 +340,8 @@ fn short(path: &Path) -> String {
 }
 
 impl NspApp {
-    pub fn new(ctx: &Context, opts: Options) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, opts: Options) -> Self {
+        let ctx = &cc.egui_ctx;
         let window = opts.bench.as_ref().map_or(String::new(), |(start, _)| {
             format!(" window {}", start.elapsed().as_millis())
         });
@@ -384,9 +417,14 @@ impl NspApp {
             coloured: 0,
             untitled: 0,
             theme: theme::resolve(&config.theme, true),
-            themed: false,
+            styled: None,
+            engine: glass(cc),
             mode: session.view_mode,
             side: Side::default(),
+            all_files: Arc::default(),
+            wishes: desktop::wishes(),
+            sees_desktop: opts.sees_desktop,
+            blurred: None,
             images: Images::default(),
             finder: Finder::default(),
             dialog: None,
@@ -482,6 +520,7 @@ impl NspApp {
     }
 
     pub fn open(&mut self, path: PathBuf, at: Option<(usize, usize)>) {
+        self.side.close_drawer();
         if let Some(i) = self
             .docs
             .iter()
@@ -1192,13 +1231,18 @@ impl NspApp {
             CommandId::TogglePalette => {
                 self.dialog = match self.dialog {
                     Some(Dialog::Palette(_)) => None,
-                    _ => Some(Dialog::Palette(Palette::default())),
+                    _ => Some(Dialog::Palette(Palette::commands())),
                 };
+            }
+            CommandId::GoToFile => {
+                let open = matches!(&self.dialog, Some(Dialog::Palette(p)) if p.finds_files());
+                self.dialog = (!open).then(|| Dialog::Palette(Palette::files()));
+                self.list_all_files();
             }
             CommandId::ViewSource => self.set_mode(ViewMode::Source),
             CommandId::ViewPreview => self.set_mode(ViewMode::Preview),
             CommandId::ViewSplit => self.set_mode(ViewMode::Split),
-            CommandId::ToggleSidebar => self.side.visible = !self.side.visible,
+            CommandId::ToggleSidebar => self.side.set_shown(!self.side.is_shown()),
             CommandId::CycleTheme => {
                 let next = theme::next(self.theme);
                 self.config.theme = next.id.into();
@@ -1412,6 +1456,7 @@ impl NspApp {
                     None => self.status = format!("{name} is not installed, using Cascadia Code"),
                 },
                 Msg::FontList(names) => self.fonts.extend(names),
+                Msg::AllFiles(list) => self.all_files = Arc::new(list),
                 #[cfg(target_os = "macos")]
                 Msg::Quit => self.ctx.send_viewport_cmd(ViewportCommand::Close),
             }
@@ -1534,13 +1579,47 @@ impl NspApp {
         }
     }
 
-    fn keep_theme(&mut self) {
+    /// Whether the blurred desktop shows through the window right now.
+    pub fn shows_desktop(&self) -> bool {
+        self.sees_desktop && self.theme.liquid && !self.less_transparency()
+    }
+
+    fn less_transparency(&self) -> bool {
+        self.config.reduce_transparency || self.wishes.less_transparency
+    }
+
+    fn keep_theme(&mut self, frame: &eframe::Frame) {
+        // People change these in the settings of the system and then come back.
+        if self
+            .ctx
+            .input(|i| i.raw.events.contains(&egui::Event::WindowFocused(true)))
+        {
+            self.wishes = desktop::wishes();
+        }
         let dark = self.ctx.system_theme() != Some(egui::Theme::Light);
         let t = theme::resolve(&self.config.theme, dark);
-        if !self.themed || t.id != self.theme.id {
+        let calm = self.config.reduce_motion || self.wishes.less_motion;
+        if self.styled != Some((t.id, calm)) {
+            self.styled = Some((t.id, calm));
             self.theme = t;
-            self.themed = true;
-            style::apply(&self.ctx, t);
+            style::apply(&self.ctx, t, calm);
+        }
+        let want = (self.shows_desktop(), t.dark);
+        if self.sees_desktop && self.blurred != Some(want) {
+            // Nothing has to be taken back before it was asked for once.
+            if want.0 || self.blurred.is_some() {
+                desktop::blur(frame, want.0, want.1);
+            }
+            self.blurred = Some(want);
+        }
+        let mut stage = paint::stage(&self.ctx);
+        let (engine, solid) = (&self.engine, self.less_transparency());
+        let on = engine.is_some() && !solid;
+        if stage.engine.is_some() != on || stage.desktop != want.0 || stage.solid != solid {
+            stage.engine = engine.clone().filter(|_| on);
+            stage.desktop = want.0;
+            stage.solid = solid;
+            paint::set_stage(&self.ctx, stage);
         }
     }
 
@@ -1742,7 +1821,7 @@ impl NspApp {
 
     // ---- The editing area ----
 
-    pub fn editor_pane(&mut self, ui: &mut Ui, rect: Rect) -> bool {
+    pub fn editor_pane(&mut self, ui: &mut Ui, rect: Rect, pad: [f32; 2]) -> bool {
         self.refresh_matches();
         let look = Look {
             font: self.mono(),
@@ -1751,6 +1830,7 @@ impl NspApp {
             theme: self.theme,
             markdown: self.current().is_some_and(Doc::is_markdown),
             editable: self.current().is_some_and(|d| !d.lossy),
+            pad,
         };
         let Some(d) = self.docs.get_mut(self.active) else {
             return false;
@@ -1796,7 +1876,7 @@ impl NspApp {
         out.scrolled
     }
 
-    pub fn preview_pane(&mut self, ui: &mut Ui, rect: Rect) -> bool {
+    pub fn preview_pane(&mut self, ui: &mut Ui, rect: Rect, pad: [f32; 2]) -> bool {
         let Some(d) = self.docs.get_mut(self.active) else {
             return false;
         };
@@ -1804,9 +1884,14 @@ impl NspApp {
         let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         ui.set_clip_rect(rect.intersect(ui.clip_rect()));
         let id = egui::Id::unique(("preview", d.id));
-        let out = d
-            .preview
-            .show(&mut ui, id, self.theme, &mut self.images, folder.as_deref());
+        let out = d.preview.show(
+            &mut ui,
+            id,
+            self.theme,
+            &mut self.images,
+            folder.as_deref(),
+            pad,
+        );
         if let Some(link) = out.link {
             self.follow(&link, folder.as_deref());
         }
@@ -1852,7 +1937,7 @@ impl eframe::App for NspApp {
             self.phases += &format!(" frame {}", start.elapsed().as_millis());
         }
         self.receive();
-        self.keep_theme();
+        self.keep_theme(frame);
         self.keys();
         let dropped = ctx.input(|i| i.raw.dropped_files.clone());
         let paths: Vec<_> = dropped.iter().map(|f| f.path().to_owned()).collect();
@@ -1882,6 +1967,9 @@ impl eframe::App for NspApp {
     }
 
     fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
+        if self.shows_desktop() {
+            return [0.0; 4];
+        }
         style::color(self.theme.bg_app).to_normalized_gamma_f32()
     }
 
@@ -1890,7 +1978,10 @@ impl eframe::App for NspApp {
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        if let (Some(glass), Some(gl)) = (&self.engine, gl) {
+            glass.destroy(gl);
+        }
         self.finish();
     }
 

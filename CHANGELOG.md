@@ -17,8 +17,16 @@ It isn't a web page in a window any more. How it is built: [docs/22_Rust_Rewrite
 ### Added
 - **macOS and Linux.** A disk image for Intel and Apple processors, a Debian package, an
   AppImage, an archive, and a portable version for Windows.
-- **Twelve glass themes**, eight dark and four light, with glowing backgrounds, translucent panels
-  and gradients. Miami Sunset and, on light systems, Daybreak are the new defaults. All ten themes of version 1 are still there.
+- **Six themes of liquid glass**: Liquid Glass, Liquid Glass Light, Claret, Claret Night, Tide and
+  Dusk. Panels blur, bend and light up what lies below them. On Windows 11, macOS and KDE the
+  desktop shines through. Without a graphics card, or when the system asks for less transparency,
+  the glass is painted instead.
+- **Twelve themes that glow**, eight dark and four light, with translucent panels and gradients.
+  Miami Sunset and, on light systems, Daybreak are the new defaults. All ten themes of version 1
+  are still there.
+- **Go to File** (`Ctrl+P`): any file of the open folder, a few letters away.
+- *Reduce motion* and *Reduce transparency* in the settings. If the system asks for either, the app
+  follows without being told.
 - **A new logo**, and **an icon for each of about ninety file types** with its ending on it. They
   show in the tabs, in the explorer of the app, and in the file manager of the system.
 - **Unsaved text survives a crash** and is offered at the next start.
@@ -26,6 +34,7 @@ It isn't a web page in a window any more. How it is built: [docs/22_Rust_Rewrite
   200 languages.
 - Files open in a new window with `--new-window`.
 - Bundled fonts: Inter, Cascadia Code and JetBrains Mono. The app looks as designed everywhere.
+- [DESIGN.md](DESIGN.md), which says how the app should look and why.
 
 ### Changed
 - **The Windows setup gives every file type its own icon** and takes the place of version 1.

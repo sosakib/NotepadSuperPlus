@@ -1,4 +1,4 @@
-//! Subsequence matcher for the command palette.
+//! Subsequence matcher for finding commands and files.
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FuzzyMatch {
@@ -30,7 +30,7 @@ pub fn fuzzy_match(query: &str, text: &str) -> Option<FuzzyMatch> {
             wanted.next();
             let consecutive = indices.last().is_some_and(|&p| p + 1 == i);
             score += if consecutive { 8.0 } else { 1.0 };
-            if matches!(before, ' ' | '-' | ':') {
+            if matches!(before, ' ' | '-' | ':' | '/' | '_' | '.') {
                 score += 6.0;
             }
             indices.push(i);

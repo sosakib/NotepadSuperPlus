@@ -41,6 +41,9 @@ pub struct Look {
     pub theme: &'static Theme,
     pub markdown: bool,
     pub editable: bool,
+    /// Room above the first and below the last row. Text that scrolls by shows there too,
+    /// under whatever covers it.
+    pub pad: [f32; 2],
 }
 
 /// Find results to paint.
@@ -1192,10 +1195,10 @@ impl EditorView {
         let gutter =
             Rect::from_min_size(rect.min, vec2((number_width + 34.0).round(), rect.height()));
         let text = Rect::from_min_max(
-            pos2(gutter.right() + 4.0, rect.top()),
-            pos2(rect.right() - SCROLLBAR, rect.bottom()),
+            pos2(gutter.right() + 4.0, rect.top() + look.pad[0]),
+            pos2(rect.right() - SCROLLBAR, rect.bottom() - look.pad[1]),
         );
-        self.view = Rect::from_min_max(text.min, pos2(rect.right(), rect.bottom()));
+        self.view = text.with_max_x(rect.right());
         self.sync(buf);
         self.restyle(ui, look, text.width() - 4.0);
 
@@ -1603,7 +1606,10 @@ impl EditorView {
         out: &mut Output,
     ) {
         let total = self.max_y() + f64::from(self.view.height());
-        let mut bar = Rect::from_min_max(pos2(rect.right() - SCROLLBAR, rect.top()), rect.max);
+        let rect = rect
+            .with_min_y(self.view.top())
+            .with_max_y(self.view.bottom());
+        let mut bar = rect.with_min_x(rect.right() - SCROLLBAR);
         let widest = self.heights.longest.min(LONG_LINE as u32) as f32 * self.char_width + 40.0;
         let sideways = !look.wrap && widest > text.width();
         if sideways {
@@ -1648,11 +1654,6 @@ impl EditorView {
     ) {
         let t = look.theme;
         let painter = ui.painter_at(rect);
-        painter.rect_filled(
-            rect,
-            0.0,
-            crate::paint::fill(t, crate::paint::Glass::Editor),
-        );
         let clip = Rect::from_min_max(
             pos2(gutter.right(), rect.top()),
             pos2(text.right(), rect.bottom()),
@@ -1670,6 +1671,13 @@ impl EditorView {
 
         let mut y = text.top() - self.offset;
         let mut line = self.top;
+        while y > rect.top()
+            && let Some(above) = (0..line).rev().find(|&l| !self.heights.hidden(l))
+        {
+            line = above;
+            y -= self.row_count(ui, buf, line) as f32 * rh;
+        }
+        let first = line;
         let mut last = line;
         let mut carets = Vec::new();
         while y < rect.bottom() && line < buf.len_lines() {
@@ -1682,8 +1690,8 @@ impl EditorView {
             let end = buf.line_end(line);
             let bottom = y + rows as f32 * rh;
             if line == caret_line && focused && sels.len() == 1 && !big {
-                let r = Rect::from_min_max(pos2(rect.left(), y), pos2(text.right(), bottom));
-                painter.rect_filled(r, 0.0, color(t.bg_hover).gamma_multiply(0.5));
+                let r = Rect::from_min_max(pos2(rect.left() + 6.0, y), pos2(text.right(), bottom));
+                painter.rect_filled(r, style::step::CHIP, crate::paint::lift(t, 0.32));
             }
             // Backgrounds first, then text, then carets.
             let first_mark = marks.found.partition_point(|r| r.end < start);
@@ -1777,10 +1785,10 @@ impl EditorView {
             last = line + 1;
             line += 1;
         }
-        self.visible = self.top..last.max(self.top + 1);
+        self.visible = first..last.max(first + 1);
         // Keep some layouts near the view and drop the rest.
         if self.jobs.len() > 2000 {
-            let keep = self.top.saturating_sub(300)..last + 300;
+            let keep = first.saturating_sub(300)..last + 300;
             self.jobs.retain(|l, _| keep.contains(l));
         }
         if let Some(Drag::Text { moving: true, .. }) = self.drag
@@ -1825,8 +1833,9 @@ impl EditorView {
         let left = text.left() - self.scroll_x;
         let rh = self.row_height;
         // A line can have more rows than fit on screen many times over.
-        let seen = ((text.top() - y) / rh).max(0.0) as usize
-            ..=((text.bottom() - y) / rh).max(0.0) as usize + 1;
+        let clip = painter.clip_rect();
+        let seen = ((clip.top() - y) / rh).max(0.0) as usize
+            ..=((clip.bottom() - y) / rh).max(0.0) as usize;
         for row in r0.max(*seen.start())..=r1.min(*seen.end()) {
             let a = if row == r0 { x0 } else { 0.0 };
             let mut b = if row == r1 {

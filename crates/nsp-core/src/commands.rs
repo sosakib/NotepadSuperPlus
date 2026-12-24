@@ -74,6 +74,7 @@ commands! {
     NewFile, "file.new", "New File", "File", Some(Chord::cmd("n"));
     OpenFile, "file.open", "Open File…", "File", Some(Chord::cmd("o"));
     OpenFolder, "file.openFolder", "Open Folder…", "File", Some(Chord::cmd_shift("o"));
+    GoToFile, "file.goTo", "Go to File…", "File", Some(Chord::cmd("p"));
     Save, "file.save", "Save", "File", Some(Chord::cmd("s"));
     SaveAs, "file.saveAs", "Save As…", "File", Some(Chord::cmd_shift("s"));
     CloseFile, "file.close", "Close File", "File", Some(Chord::cmd("w"));
@@ -141,7 +142,8 @@ mod tests {
     #[test]
     fn finds_by_exact_chord() {
         assert_eq!(find(true, false, true, "p"), Some(CommandId::TogglePalette));
-        assert_eq!(find(true, false, false, "p"), None);
+        assert_eq!(find(true, false, false, "p"), Some(CommandId::GoToFile));
+        assert_eq!(find(true, true, false, "p"), None);
         assert_eq!(
             find(false, true, false, "z"),
             Some(CommandId::ToggleWordWrap)

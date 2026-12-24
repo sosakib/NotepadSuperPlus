@@ -8,6 +8,7 @@ the older design documents, it is right and they are history.
 
 ```
 crates/nsp-core    everything that isn't drawing. No window, no unsafe code, tested on its own
+crates/nsp-glass   the glass, on the graphics card, for OpenGL and for Direct3D and Metal
 crates/nsp-app     the window: editor, preview, explorer, dialogs, themes
 vendor             one library with a small change, and why
 tools/icons        draws the logo and one icon per file type
@@ -76,7 +77,33 @@ all made from it. A test fails when a type has no name or no icon.
 A theme is plain data in [`theme.rs`](../crates/nsp-core/src/theme.rs): colours, and for the
 glass themes three glows and a gradient. The window paints the glows once behind everything, and
 panels are translucent sheets with a bright upper edge. A test checks the contrast of every
-theme: 4.5 to 1 for text, 3 to 1 for accents.
+theme: 4.5 to 1 for text, 3 to 1 for accents. How everything should look is in
+[DESIGN.md](../DESIGN.md).
+
+## Glass
+
+The liquid themes are made of real glass, and so are the menus and dialogs of the other glass
+themes. A pane is a callback in the list of shapes, at the place where it lies:
+
+1. What has been painted so far is copied from the screen.
+2. The copy is blurred by making it smaller and larger again in steps (dual Kawase), which costs
+   about the same for a wide blur as for a narrow one.
+3. The pane is drawn from it: bent and split into colours at the edge, tinted, with a rim of light
+   and a shadow.
+
+The shaders exist twice, as GLSL and as WGSL, with the same arithmetic. A change to one belongs
+into the other. The two were compared on the same window: 0.02 % of the pixels differ visibly.
+
+The page itself is not glass. Its background lies still, so it is worked out from the shapes
+instead of being blurred.
+
+| Variable | |
+|---|---|
+| `NSP_GLASS=on`, `off` | Glass even without a graphics card, or painted glass even with one |
+| `NSP_DESKTOP=on`, `off` | Lets the desktop through even if the system can't blur it, or never |
+
+By default there is glass when a graphics card is there, and the desktop shines through on Windows
+11 from 22H2 on, on macOS, and on KDE.
 
 ## Tests
 
@@ -116,6 +143,11 @@ On Linux, four cores, also drawn without a graphics card:
 
 Nothing was measured on a Mac.
 
+**What the glass costs** without a graphics card, on Linux in a window of 1500 by 950: 10 ms for a
+frame of *Miami Sunset*, 15 ms for *Liquid Glass* with painted panes, which is what one gets there,
+and 20 ms if real glass is forced. Memory grows by 4 to 8 MB. An idle window draws nothing in any of
+them. It hasn't been measured with a graphics card.
+
 **Without a graphics card** Windows draws in software, for example in virtual machines and on
 remote desktops. The drawing library was very slow there, about 300 ms a frame. It is now about
 50 ms, thanks to [one changed shader](../vendor/README.md).
@@ -125,6 +157,4 @@ remote desktops. The drawing library was very slow there, about 300 ms a frame. 
 * Math, Mermaid diagrams and PDF export.
 * Right to left text in the editor is shown letter by letter, so that a document can't display
   something else than it contains. The preview shows it the way it is read.
-* The glass is painted. Panels let the glow behind them through, but they don't blur text that
-  scrolls below them.
 * The packages aren't signed.

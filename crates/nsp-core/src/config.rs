@@ -23,6 +23,10 @@ pub struct Config {
     pub show_hidden_files: bool,
     /// Keep a private copy of unsaved work so it survives a crash.
     pub crash_recovery: bool,
+    /// Solid panels instead of glass, for this app only. The system's own setting counts too.
+    pub reduce_transparency: bool,
+    /// No movement, for this app only. The system's own setting counts too.
+    pub reduce_motion: bool,
 }
 
 impl Default for Config {
@@ -37,6 +41,8 @@ impl Default for Config {
             split_ratio: 0.5,
             show_hidden_files: false,
             crash_recovery: true,
+            reduce_transparency: false,
+            reduce_motion: false,
         }
     }
 }

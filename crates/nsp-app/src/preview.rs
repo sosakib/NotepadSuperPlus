@@ -188,12 +188,15 @@ impl Preview {
         theme: &Theme,
         images: &mut Images,
         folder: Option<&Path>,
+        pad: [f32; 2],
     ) -> PreviewOutput {
-        let rect = ui.available_rect_before_wrap();
-        ui.advance_cursor_after_rect(rect);
-        let back = ui.interact(rect, id, Sense::click());
-        ui.painter()
-            .rect_filled(rect, 0.0, fill(theme, Glass::Preview));
+        let all = ui.available_rect_before_wrap();
+        ui.advance_cursor_after_rect(all);
+        let back = ui.interact(all, id, Sense::click());
+        // Scrolling works in the part that nothing covers. The rest is drawn as well.
+        let rect = all
+            .with_min_y(all.top() + pad[0])
+            .with_max_y(all.bottom() - pad[1]);
         back.widget_info(|| WidgetInfo::labeled(Role::Document, true, "Preview"));
         let Some(data) = self.data.clone() else {
             return PreviewOutput::default();
@@ -213,7 +216,7 @@ impl Preview {
             images,
             folder,
             out: PreviewOutput::default(),
-            clip: rect,
+            clip: all,
             size: TEXT,
             fg: color(theme.fg_primary),
             center: false,
@@ -231,7 +234,11 @@ impl Preview {
 
         let mut y = rect.top() - self.offset;
         let mut i = self.top;
-        while y < rect.bottom() && i < self.heights.len() {
+        while y > all.top() && i > 0 {
+            i -= 1;
+            y -= self.measure(ui, &mut cx, &data, i, left);
+        }
+        while y < all.bottom() && i < self.heights.len() {
             let at = pos2(left, y);
             let h = self.block_at(ui, &mut cx, &data, i, at, false);
             self.heights[i] = h;
@@ -838,7 +845,7 @@ impl Preview {
         if ui.rect_contains_pointer(r) {
             let b = ui.interact(corner, id.with("copy"), Sense::click());
             b.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Copy code"));
-            paint::card(ui.painter(), corner, 7.0, t, Glass::Popup);
+            paint::card(ui.painter(), corner, 7.0, t, Glass::Menu);
             let copied: Option<f64> = ui.data(|d| d.get_temp(id));
             let fresh = copied.is_some_and(|at| ui.time() - at < 1.4);
             let icon = if fresh { icons::CHECK } else { icons::COPY };
@@ -935,7 +942,7 @@ impl Preview {
                         ui.allocate_rect(row, Sense::hover());
                         self.nested.insert(key, h);
                         if r.header {
-                            let f = color(t.bg_active).gamma_multiply(0.45);
+                            let f = paint::lift(t, 0.45);
                             ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
                         } else if ri % 2 == 0 {
                             let f = color(t.bg_hover).gamma_multiply(0.22);
@@ -1269,8 +1276,7 @@ fn job(cx: &Cx<'_>, content: &[Inline], weight: f32, width: f32) -> (LayoutJob, 
                     Align::Center
                 };
                 if mono {
-                    f.background =
-                        color(t.bg_active).gamma_multiply(if t.dark { 0.55 } else { 0.8 });
+                    f.background = paint::lift(t, if t.dark { 0.55 } else { 0.8 });
                     f.background_margin = Margin::symmetric(5, 0);
                     f.background_corner_radius = 4.into();
                     if s.key {

@@ -133,6 +133,18 @@ Check "the second file arrived" (Select-String -Quiet "README.md" (Join-Path $da
 Remove-Item (Join-Path $data "session.json")
 Measure-App "This version" $exe
 
+# Real glass, drawn with Direct3D whatever the machine is.
+Set-Content (Join-Path $data "config.toml") 'theme = "liquid-glass"'
+$env:NSP_GLASS = "on"
+$env:NSP_LOG = "info"
+$app = Start-Process $exe -ArgumentList "`"$demo`"" -PassThru -RedirectStandardError (Join-Path $out "windows-glass-log.txt")
+Start-Sleep 6
+Picture "windows-glass.png"
+Check "it runs with real glass" (-not $app.HasExited)
+$app.CloseMainWindow() | Out-Null
+Check "it closes with real glass" ($app.WaitForExit(15000) -and $app.ExitCode -eq 0)
+$env:NSP_GLASS = $null
+
 Start-Process (Join-Path $dir "uninstall.exe") -ArgumentList "/S" -Wait
 foreach ($i in 1..50) { if (-not (Test-Path $dir)) { break }; Start-Sleep -Milliseconds 200 }
 Check "the program is gone" (-not (Test-Path $dir))

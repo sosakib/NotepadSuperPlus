@@ -5,10 +5,9 @@ use crate::dialogs::Dialog;
 use crate::doc::{Doc, file_name};
 use crate::icons;
 use crate::paint;
-use crate::style::{self, color};
+use crate::style::{self, color, step};
 use crate::widgets::{
-    Kind, Row, button, caption, elided, field, focus_ring, icon_button, line_at, popup_frame,
-    take_focus,
+    Kind, Row, button, caption, elided, field, focus_ring, icon_button, line_at, menu, take_focus,
 };
 use crate::{filetype, widgets};
 use eframe::egui::{
@@ -34,7 +33,11 @@ pub enum Panel {
 }
 
 pub struct Side {
-    pub visible: bool,
+    /// Shown beside the text, in a window with room for it.
+    visible: bool,
+    /// Shown over the text, in a narrow window. Never open when the window becomes narrow.
+    drawer: bool,
+    pub narrow: bool,
     pub panel: Panel,
     pub search: Search,
     pub scroll_to_tab: bool,
@@ -63,6 +66,8 @@ impl Default for Side {
     fn default() -> Self {
         Self {
             visible: true,
+            drawer: false,
+            narrow: false,
             panel: Panel::default(),
             search: Search::default(),
             scroll_to_tab: false,
@@ -75,8 +80,36 @@ impl Default for Side {
 }
 
 impl Side {
+    pub fn is_shown(&self) -> bool {
+        if self.narrow {
+            self.drawer
+        } else {
+            self.visible
+        }
+    }
+
+    pub fn set_shown(&mut self, on: bool) {
+        if self.narrow {
+            self.drawer = on;
+        } else {
+            self.visible = on;
+        }
+    }
+
+    pub fn set_narrow(&mut self, narrow: bool) {
+        if self.narrow != narrow {
+            self.narrow = narrow;
+            self.drawer = false;
+        }
+    }
+
+    /// Puts the drawer away once it has done its work.
+    pub fn close_drawer(&mut self) {
+        self.drawer = false;
+    }
+
     pub fn show(&mut self, p: Panel) {
-        self.visible = true;
+        self.set_shown(true);
         self.panel = p;
         // Without a folder there is no field to type in.
         self.search.focus = p == Panel::Search && self.root().is_some();
@@ -273,38 +306,36 @@ impl NspApp {
     fn add_menu(&mut self, anchor: &egui::Response) {
         let t = self.theme;
         let root = self.side.root.clone();
-        let r = Popup::menu(anchor)
+        let popup = Popup::menu(anchor)
             .align(RectAlign::BOTTOM_START)
-            .width(220.0)
-            .frame(popup_frame(t))
-            .show(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let mut pick = None;
-                let rows: &[(char, &str)] = if root.is_some() {
-                    &[
-                        (icons::FILE_PLUS, "New file here…"),
-                        (icons::FOLDER_PLUS, "New folder here…"),
-                        (icons::EYE, "Show hidden files"),
-                        (icons::REFRESH_CW, "Refresh"),
-                        (icons::FOLDER_OPEN, "Open another folder…"),
-                        (icons::X, "Close folder"),
-                    ]
-                } else {
-                    &[
-                        (icons::FILE_PLUS, "New document"),
-                        (icons::FILE, "Open file…"),
-                        (icons::FOLDER_OPEN, "Open folder…"),
-                    ]
-                };
-                for (c, name) in rows {
-                    let on = *name == "Show hidden files" && self.config.show_hidden_files;
-                    if Row::new(name).icon(*c).on(on).show(ui, t).clicked() {
-                        pick = Some(*name);
-                    }
+            .width(232.0);
+        let r = menu(popup, t, |ui| {
+            let mut pick = None;
+            let rows: &[(char, &str)] = if root.is_some() {
+                &[
+                    (icons::FILE_PLUS, "New file here…"),
+                    (icons::FOLDER_PLUS, "New folder here…"),
+                    (icons::EYE, "Show hidden files"),
+                    (icons::REFRESH_CW, "Refresh"),
+                    (icons::FOLDER_OPEN, "Open another folder…"),
+                    (icons::X, "Close folder"),
+                ]
+            } else {
+                &[
+                    (icons::FILE_PLUS, "New document"),
+                    (icons::FILE, "Open file…"),
+                    (icons::FOLDER_OPEN, "Open folder…"),
+                ]
+            };
+            for (c, name) in rows {
+                let on = *name == "Show hidden files" && self.config.show_hidden_files;
+                if Row::new(name).icon(*c).on(on).show(ui, t).clicked() {
+                    pick = Some(*name);
                 }
-                pick
-            });
-        let Some(name) = r.and_then(|r| r.inner) else {
+            }
+            pick
+        });
+        let Some(name) = r.flatten() else {
             return;
         };
         match (name, root) {
@@ -332,9 +363,16 @@ impl NspApp {
             pos2(c, r.top() + 32.0),
             32.0,
             true,
-            paint::accent_colors(t),
+            paint::thin_colors(t),
         );
-        let g = elided(p, "No folder open", 14.0, 600.0, color(t.fg_primary), w);
+        let g = elided(
+            p,
+            "No folder open",
+            step::LEAD,
+            600.0,
+            color(t.fg_primary),
+            w,
+        );
         p.galley(
             pos2(c - g.size().x / 2.0, r.top() + 62.0),
             g,
@@ -342,7 +380,7 @@ impl NspApp {
         );
         let mut job = style::rich(
             "Open a folder to browse Markdown files.",
-            12.5,
+            step::SMALL,
             400.0,
             color(t.fg_muted),
         );
@@ -357,7 +395,7 @@ impl NspApp {
             ui.spacing_mut().item_spacing.x = 10.0;
             let size = |s: &str| {
                 ui.painter()
-                    .layout_job(style::rich(s, 13.5, 600.0, Color32::WHITE))
+                    .layout_job(style::rich(s, step::BODY, 600.0, Color32::WHITE))
                     .size()
                     .x
                     + 28.0
@@ -367,7 +405,7 @@ impl NspApp {
             if button(ui, t, None, "Open folder", Kind::Primary).clicked() {
                 run = Some(CommandId::OpenFolder);
             }
-            if button(ui, t, None, "Open file", Kind::Secondary).clicked() {
+            if button(ui, t, None, "Open file", Kind::Glass).clicked() {
                 run = Some(CommandId::OpenFile);
             }
         });
@@ -462,7 +500,7 @@ impl NspApp {
             pos2(head.left() + 18.0, head.center().y),
             13.0,
             true,
-            paint::accent_colors(t),
+            paint::thin_colors(t),
         );
         let g = elided(
             p,
@@ -488,7 +526,7 @@ impl NspApp {
                 for row in &rows[range] {
                     match row {
                         TreeRow::Note(depth, text) => {
-                            let (_, r) = ui.allocate_space(vec2(ui.available_width(), 28.0));
+                            let (_, r) = ui.allocate_space(vec2(ui.available_width(), step::LINE));
                             let x = r.left() + 30.0 + *depth as f32 * 14.0;
                             let g = elided(
                                 ui.painter(),
@@ -521,7 +559,7 @@ impl NspApp {
         let Some(e) = &mut self.side.edit else {
             return false;
         };
-        let (_, r) = ui.allocate_space(vec2(ui.available_width(), 28.0));
+        let (_, r) = ui.allocate_space(vec2(ui.available_width(), step::LINE));
         let r = r.with_min_x(r.left() + 24.0 + depth as f32 * 14.0);
         let mut c = ui.new_child(UiBuilder::new().id_salt("edit").max_rect(r));
         let hint = match e.kind {
@@ -564,7 +602,8 @@ impl NspApp {
         act: &mut Option<TreeAction>,
     ) {
         let t = self.theme;
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+        let (r, resp) =
+            ui.allocate_exact_size(vec2(ui.available_width(), step::LINE), Sense::click());
         let open = e.is_dir && self.side.expanded.contains(&e.path);
         resp.widget_info(|| {
             let mut i = WidgetInfo::labeled(Role::TreeItem, true, &e.name);
@@ -575,7 +614,7 @@ impl NspApp {
         let hover = ui.rect_contains_pointer(r);
         if on || hover || resp.has_focus() {
             let k = if on { 0.8 } else { 0.4 };
-            p.rect_filled(r, 7.0, color(t.bg_active).gamma_multiply(k));
+            p.rect_filled(r, step::CONTROL, paint::lift(t, k));
         }
         let y = r.center().y;
         let mut x = r.left() + 6.0 + depth as f32 * 14.0;
@@ -586,10 +625,9 @@ impl NspApp {
                 icons::CHEVRON_RIGHT
             };
             paint::icon(p, pos2(x + 6.0, y), c, 13.0, color(t.fg_muted));
-            let c = [
-                style::mix(t.gradient[0], t.fg_secondary, 0.25),
-                style::mix(t.gradient[1], t.fg_secondary, 0.25),
-            ];
+            // Quieter than the open folder above them.
+            let quiet = color(t.fg_secondary);
+            let c = paint::thin_colors(t).map(|c| c.lerp_to_gamma(quiet, 0.22));
             filetype::folder(p, pos2(x + 23.0, y), 12.5, open, c);
         } else {
             filetype::paint(p, pos2(x + 23.0, y), 17.0, &e.name);
@@ -612,9 +650,9 @@ impl NspApp {
             p,
             x,
             y,
-            elided(p, &e.name, 13.0, 450.0, color(fg), right - x),
+            elided(p, &e.name, step::BODY, 450.0, color(fg), right - x),
         );
-        focus_ring(ui, &resp, r.shrink(1.0), 7.0, t);
+        focus_ring(ui, &resp, r.shrink(1.0), step::CONTROL, t);
         if hover {
             let mut b = Rect::from_center_size(pos2(r.right() - 16.0, y), Vec2::splat(22.0));
             let list: &[(char, &str)] = if e.is_dir {
@@ -665,39 +703,35 @@ impl NspApp {
         act: &mut Option<TreeAction>,
     ) {
         let t = self.theme;
-        Popup::context_menu(r)
-            .width(210.0)
-            .frame(popup_frame(t))
-            .show(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let p = || path.to_owned();
-                let mut row = |show: bool, c: char, name: &str, a: &dyn Fn() -> TreeAction| {
-                    if show && Row::new(name).icon(c).show(ui, t).clicked() {
-                        *act = Some(a());
-                    }
-                };
-                row(dir, icons::FILE_PLUS, "New file…", &|| {
-                    TreeAction::New(p(), EditKind::File)
-                });
-                row(dir, icons::FOLDER_PLUS, "New folder…", &|| {
-                    TreeAction::New(p(), EditKind::Folder)
-                });
-                row(!root, icons::PENCIL, "Rename…", &|| {
-                    TreeAction::Rename(p())
-                });
-                row(!dir, icons::COPY, "Duplicate", &|| {
-                    TreeAction::Duplicate(p())
-                });
-                row(
-                    true,
-                    icons::LINK,
-                    "Copy path",
-                    &|| TreeAction::CopyPath(p()),
-                );
-                row(!root, icons::TRASH_2, "Move to trash", &|| {
-                    TreeAction::Trash(p())
-                });
+        menu(Popup::context_menu(r).width(222.0), t, |ui| {
+            let p = || path.to_owned();
+            let mut row = |show: bool, c: char, name: &str, a: &dyn Fn() -> TreeAction| {
+                if show && Row::new(name).icon(c).show(ui, t).clicked() {
+                    *act = Some(a());
+                }
+            };
+            row(dir, icons::FILE_PLUS, "New file…", &|| {
+                TreeAction::New(p(), EditKind::File)
             });
+            row(dir, icons::FOLDER_PLUS, "New folder…", &|| {
+                TreeAction::New(p(), EditKind::Folder)
+            });
+            row(!root, icons::PENCIL, "Rename…", &|| {
+                TreeAction::Rename(p())
+            });
+            row(!dir, icons::COPY, "Duplicate", &|| {
+                TreeAction::Duplicate(p())
+            });
+            row(
+                true,
+                icons::LINK,
+                "Copy path",
+                &|| TreeAction::CopyPath(p()),
+            );
+            row(!root, icons::TRASH_2, "Move to trash", &|| {
+                TreeAction::Trash(p())
+            });
+        });
     }
 
     fn empty(&self, ui: &mut Ui, c: char, title: &str, hint: &str) {
@@ -713,13 +747,13 @@ impl NspApp {
             paint::icon_job(c, 28.0),
             t,
         );
-        let g = elided(p, title, 14.0, 600.0, color(t.fg_primary), w);
+        let g = elided(p, title, step::LEAD, 600.0, color(t.fg_primary), w);
         p.galley(
             pos2(x - g.size().x / 2.0, r.top() + 60.0),
             g,
             Color32::WHITE,
         );
-        let mut job = style::rich(hint, 12.5, 400.0, color(t.fg_muted));
+        let mut job = style::rich(hint, step::SMALL, 400.0, color(t.fg_muted));
         job.wrap.max_width = w - 40.0;
         job.halign = egui::Align::Center;
         let g = p.layout_job(job);
@@ -749,19 +783,21 @@ impl NspApp {
         let mut go = None;
         ScrollArea::vertical().auto_shrink(false).show_rows(
             ui,
-            28.0,
+            step::LINE,
             list.outline.len(),
             |ui, range| {
                 for i in range {
                     let h = &list.outline[i];
                     let on = now == Some(i);
-                    let (r, resp) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+                    let (r, resp) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), step::LINE),
+                        Sense::click(),
+                    );
                     resp.widget_info(|| WidgetInfo::selected(Role::TreeItem, true, on, &h.text));
                     let p = ui.painter();
                     if on || resp.hovered() || resp.has_focus() {
                         let k = if on { 0.7 } else { 0.4 };
-                        p.rect_filled(r, 7.0, color(t.bg_active).gamma_multiply(k));
+                        p.rect_filled(r, step::CONTROL, paint::lift(t, k));
                     }
                     if on {
                         let bar = Rect::from_min_size(r.min + vec2(0.0, 7.0), vec2(3.0, 14.0));
@@ -777,7 +813,14 @@ impl NspApp {
                         p,
                         x,
                         r.center().y,
-                        elided(p, &h.text, 13.0, weight, color(fg), r.right() - x - 6.0),
+                        elided(
+                            p,
+                            &h.text,
+                            step::BODY,
+                            weight,
+                            color(fg),
+                            r.right() - x - 6.0,
+                        ),
                     );
                     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                         go = Some((h.line, h.id.clone()));
@@ -850,7 +893,7 @@ impl NspApp {
             let g = elided(
                 ui.painter(),
                 text,
-                11.5,
+                step::SMALL,
                 400.0,
                 color(t.fg_muted),
                 r.width() - 6.0,
@@ -900,16 +943,20 @@ impl NspApp {
             }
         }
         let (mut go, mut fold) = (None, None);
-        ScrollArea::vertical()
-            .auto_shrink(false)
-            .show_rows(ui, 26.0, rows.len(), |ui, range| {
+        ScrollArea::vertical().auto_shrink(false).show_rows(
+            ui,
+            step::LINE,
+            rows.len(),
+            |ui, range| {
                 for &(f, m) in &rows[range] {
                     let file = &res.files[f];
-                    let (r, resp) =
-                        ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
+                    let (r, resp) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), step::LINE),
+                        Sense::click(),
+                    );
                     let p = ui.painter();
                     if resp.hovered() || resp.has_focus() {
-                        p.rect_filled(r, 7.0, color(t.bg_active).gamma_multiply(0.45));
+                        p.rect_filled(r, step::CONTROL, paint::lift(t, 0.45));
                     }
                     let y = r.center().y;
                     if let Some(m) = m {
@@ -934,13 +981,13 @@ impl NspApp {
                         );
                         let mut job = egui::text::LayoutJob::default();
                         let plain = style::text_format(
-                            style::ui_font(12.5),
+                            style::ui_font(step::BODY),
                             color(t.fg_secondary),
                             false,
                             false,
                         );
                         let mut lit = style::text_format(
-                            style::ui_font(12.5),
+                            style::ui_font(step::BODY),
                             color(t.fg_primary),
                             true,
                             false,
@@ -983,7 +1030,7 @@ impl NspApp {
                             pos2(r.right() - 10.0 - n.size().x / 2.0 - 4.0, y),
                             n.size() + vec2(12.0, 3.0),
                         );
-                        p.rect_filled(pill, 8.0, color(t.bg_active).gamma_multiply(0.8));
+                        p.rect_filled(pill, 8.0, paint::lift(t, 0.8));
                         p.galley(pill.center() - n.size() / 2.0, n, Color32::WHITE);
                         let x = r.left() + 42.0;
                         line_at(
@@ -993,7 +1040,7 @@ impl NspApp {
                             elided(
                                 p,
                                 &name,
-                                13.0,
+                                step::BODY,
                                 600.0,
                                 color(t.fg_primary),
                                 pill.left() - x - 6.0,
@@ -1007,7 +1054,8 @@ impl NspApp {
                         }
                     }
                 }
-            });
+            },
+        );
         if let Some(p) = fold {
             let f = &mut self.side.search.folded;
             if !f.remove(&p) {

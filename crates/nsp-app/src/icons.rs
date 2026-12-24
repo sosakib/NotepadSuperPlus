@@ -1,7 +1,7 @@
 //! Icons from Lucide (ISC), cut down to the ones used here.
 
+pub const ACCESSIBILITY: char = '\u{e297}';
 pub const ARROW_DOWN: char = '\u{e042}';
-pub const ARROW_LEFT_RIGHT: char = '\u{e24a}';
 pub const ARROW_UP: char = '\u{e04a}';
 pub const CASE_SENSITIVE: char = '\u{e3d9}';
 pub const CHECK: char = '\u{e06c}';
@@ -17,6 +17,7 @@ pub const ELLIPSIS: char = '\u{e0b6}';
 pub const EYE: char = '\u{e0ba}';
 pub const FILE: char = '\u{e0c0}';
 pub const FILE_PLUS: char = '\u{e0c9}';
+pub const FILE_SEARCH: char = '\u{e0cb}';
 pub const FILE_TEXT: char = '\u{e0cc}';
 pub const FILES: char = '\u{e0cf}';
 pub const FOLDER_OPEN: char = '\u{e247}';
@@ -40,7 +41,6 @@ pub const PLUS: char = '\u{e13d}';
 pub const REFRESH_CW: char = '\u{e145}';
 pub const REGEX: char = '\u{e1fc}';
 pub const REPLACE: char = '\u{e3db}';
-pub const REPLACE_ALL: char = '\u{e3dc}';
 pub const SAVE: char = '\u{e14d}';
 pub const SEARCH: char = '\u{e151}';
 pub const SETTINGS: char = '\u{e154}';

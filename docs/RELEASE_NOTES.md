@@ -6,15 +6,22 @@ Version 1 was a web page in a window. Version 2 is written in Rust from top to b
 its own interface. It starts sooner, uses a little less memory, and stays quick in files of a
 hundred megabytes. [What was measured](https://github.com/sosakib/NotepadSuperPlus/blob/main/docs/22_Rust_Rewrite.md#measured)
 
-![One window in twelve themes](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/one-window.webp)
+![The app as dark glass over an evening sky](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/desktop.webp)
 
 ## New
 
-**The look.** Twelve glass themes with glowing backgrounds, translucent panels and gradients:
-eight dark, four light. The ten themes of version 1 are still there.
+**Liquid glass.** Six themes made of real glass, which blurs and bends what lies below it. On
+Windows 11, macOS and KDE your desktop shines through the window. Pick one with the palette button
+at the lower left.
+
+**Twelve themes that glow,** eight dark and four light. The ten themes of version 1 are still there.
+
+![One window in twelve themes](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/one-window.webp)
 
 **The icons.** A new logo, and an icon for each of about ninety file types with its ending on it,
 so `.md`, `.txt` and `.rs` can be told apart at a glance. In the app and in your file manager.
+
+**Any file, a few letters away.** Press `Ctrl+P`, or `⌘P` on a Mac.
 
 **macOS and Linux.** With the same features as on Windows.
 
@@ -30,6 +37,7 @@ open tabs. If you installed the MSI, remove it first in *Settings → Apps*.
 | | |
 |---|---|
 | **The packages aren't signed** | Windows and macOS warn at the first start. [What to do](https://github.com/sosakib/NotepadSuperPlus/blob/main/docs/INSTALL.md#the-warning-at-the-first-start) |
+| **Glass needs a graphics card** | Without one the same look is painted, without blur |
 | **No math, no Mermaid, no PDF export** | They aren't written yet |
 | **Right to left text** | The editor shows it letter by letter. The preview shows it correctly |
 | **There is no MSI any more** | `…-setup.exe /S` installs without questions |

@@ -27,6 +27,15 @@ xvfb-run -a -s "-screen 0 1280x800x24" bash -euo pipefail -c '
     import -window root "$OUT/linux.png"
     kill $app
     wait $app || true
+
+    # Real glass, drawn with OpenGL whatever the machine is.
+    echo "theme = \"liquid-glass\"" > "$NSP_DATA_DIR/config.toml"
+    NSP_GLASS=on NSP_LOG=info notepad-super-plus packaging/demo.md 2> "$OUT/linux-glass-log.txt" & app=$!
+    sleep 4
+    import -window root "$OUT/linux-glass.png"
+    kill -0 $app
+    kill $app
+    wait $app || true
 '
 
 for package in dist/*.AppImage; do

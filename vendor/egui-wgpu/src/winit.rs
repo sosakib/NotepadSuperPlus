@@ -940,9 +940,13 @@ impl Painter {
 
         let mut capture_buffer = None;
         {
-            let renderer = render_state.renderer.read();
+            // Notepad Super Plus: `write` instead of `read`, because backdrop callbacks keep
+            // their pictures in the renderer. They need a frame that can be read as well,
+            // which the texture for captures is.
+            let mut renderer = render_state.renderer.write();
+            let offscreen = capture || renderer::BackdropCallback::is_in(clipped_primitives);
 
-            let target_texture = if capture {
+            let target_texture = if offscreen {
                 // The frame we would have presented decides the capture, when there is one.
                 // Without it we have only the surface we configured, which is the same thing
                 // as long as no resize is in flight.
@@ -986,69 +990,92 @@ impl Painter {
                     (texture_view, Some(&target_view))
                 });
 
-            let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("egui_render"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view,
-                    resolve_target,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: clear_color[0] as f64,
-                            g: clear_color[1] as f64,
-                            b: clear_color[2] as f64,
-                            a: clear_color[3] as f64,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: self.depth_texture_view.get(&viewport_id).map(|view| {
-                    wgpu::RenderPassDepthStencilAttachment {
-                        view,
-                        depth_ops: self
-                            .options
-                            .depth_stencil_format
-                            .is_some_and(|depth_stencil_format| {
-                                depth_stencil_format.has_depth_aspect()
-                            })
-                            .then_some(wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(1.0),
-                                // It is very unlikely that the depth buffer is needed after egui finished rendering
-                                // so no need to store it. (this can improve performance on tiling GPUs like mobile chips or Apple Silicon)
-                                store: wgpu::StoreOp::Discard,
-                            }),
-                        stencil_ops: self
-                            .options
-                            .depth_stencil_format
-                            .is_some_and(|depth_stencil_format| {
-                                depth_stencil_format.has_stencil_aspect()
-                            })
-                            .then_some(wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(0),
-                                store: wgpu::StoreOp::Discard,
-                            }),
-                    }
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
+            // Notepad Super Plus: one pass up to each backdrop callback, and one for the rest.
+            let mut progress = renderer::Progress::default();
+            let mut load = wgpu::LoadOp::Clear(wgpu::Color {
+                r: clear_color[0] as f64,
+                g: clear_color[1] as f64,
+                b: clear_color[2] as f64,
+                a: clear_color[3] as f64,
             });
+            loop {
+                let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("egui_render"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        resolve_target,
+                        ops: wgpu::Operations {
+                            load,
+                            store: wgpu::StoreOp::Store,
+                        },
+                        depth_slice: None,
+                    })],
+                    depth_stencil_attachment: self.depth_texture_view.get(&viewport_id).map(
+                        |view| {
+                            wgpu::RenderPassDepthStencilAttachment {
+                                view,
+                                depth_ops: self
+                                    .options
+                                    .depth_stencil_format
+                                    .is_some_and(|depth_stencil_format| {
+                                        depth_stencil_format.has_depth_aspect()
+                                    })
+                                    .then_some(wgpu::Operations {
+                                        load: wgpu::LoadOp::Clear(1.0),
+                                        // It is very unlikely that the depth buffer is needed after egui finished rendering
+                                        // so no need to store it. (this can improve performance on tiling GPUs like mobile chips or Apple Silicon)
+                                        store: wgpu::StoreOp::Discard,
+                                    }),
+                                stencil_ops: self
+                                    .options
+                                    .depth_stencil_format
+                                    .is_some_and(|depth_stencil_format| {
+                                        depth_stencil_format.has_stencil_aspect()
+                                    })
+                                    .then_some(wgpu::Operations {
+                                        load: wgpu::LoadOp::Clear(0),
+                                        store: wgpu::StoreOp::Discard,
+                                    }),
+                            }
+                        },
+                    ),
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
 
-            // Forgetting the pass' lifetime means that we are no longer compile-time protected from
-            // runtime errors caused by accessing the parent encoder before the render pass is dropped.
-            // Since we don't pass it on to the renderer, we should be perfectly safe against this mistake here!
-            renderer.render(
-                &mut render_pass.forget_lifetime(),
-                clipped_primitives,
-                &screen_descriptor,
-            );
-
-            if capture && let Some(capture_state) = &mut self.screen_capture_state {
-                capture_buffer = Some(capture_state.copy_textures(
+                // Forgetting the pass' lifetime means that we are no longer compile-time protected from
+                // runtime errors caused by accessing the parent encoder before the render pass is dropped.
+                // Since we don't pass it on to the renderer, we should be perfectly safe against this mistake here!
+                let more = renderer.render_some(
+                    &mut render_pass.forget_lifetime(),
+                    clipped_primitives,
+                    &screen_descriptor,
+                    &mut progress,
+                );
+                if !more {
+                    break;
+                }
+                load = wgpu::LoadOp::Load;
+                renderer.paint_backdrop(
                     &render_state.device,
-                    output_frame.as_ref(),
+                    &render_state.queue,
                     &mut encoder,
-                ));
+                    target_texture,
+                    clipped_primitives,
+                    &screen_descriptor,
+                    &progress,
+                );
+            }
+
+            if offscreen && let Some(capture_state) = &mut self.screen_capture_state {
+                if capture {
+                    capture_buffer =
+                        Some(capture_state.copy_textures(&render_state.device, &mut encoder));
+                }
+                if let Some(output_frame) = &output_frame {
+                    capture_state.present(output_frame, &mut encoder);
+                }
             }
         }
 

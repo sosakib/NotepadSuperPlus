@@ -14,6 +14,7 @@ fontique = "0.13"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 interprocess = "2.4.11"
 nsp-core = { version = "2.0.0", path = "../nsp-core" }
+nsp-glass = { version = "2.0.0", path = "../nsp-glass" }
 pollster = "1.0.3"
 regex = "1.13.2"
 rfd = "0.18.0"
@@ -22,20 +23,24 @@ ropey = { version = "1.6.1", default-features = false, features = ["simd"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 webbrowser = "1.2.8"
+winit = { version = "0.30.13", default-features = false }
 
 # OpenGL runs on every Linux desktop. Windows and macOS have better native choices, and
 # Direct3D also works where there is no graphics driver, as in many virtual machines.
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11"] }
+x11rb = "0.13.2"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSResponder", "NSWorkspace"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
-winit = { version = "0.30.13", default-features = false }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.1", features = ["eframe"] }

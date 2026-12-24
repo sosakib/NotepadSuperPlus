@@ -44,12 +44,13 @@ impl App {
             paths,
             listener,
             first_start: false,
+            sees_desktop: false,
             bench: None,
         };
         let h = Harness::builder()
             .with_size(vec2(1180.0, 760.0))
             .with_step_dt(1.0 / 60.0)
-            .build_eframe(move |cc| NspApp::new(&cc.egui_ctx, opts));
+            .build_eframe(move |cc| NspApp::new(cc, opts));
         let mut app = Self {
             h,
             dir: dir.to_owned(),
@@ -592,8 +593,8 @@ fn settings_change_and_are_kept() {
     let (_t, dir) = home();
     let mut a = App::with_file(&dir, "note.md", "text\n");
     a.cmd(Key::Comma);
-    a.click_role(Role::RadioButton, "Aurora");
-    assert_eq!(a.h.state().theme.name, "Aurora");
+    a.click_role(Role::RadioButton, "Tide");
+    assert_eq!(a.h.state().theme.name, "Tide");
     a.click_role(Role::Tab, "Editor");
     let wrap = a.h.state().config.word_wrap;
     a.click_role(Role::Switch, "Soft word wrap");
@@ -602,7 +603,7 @@ fn settings_change_and_are_kept() {
     assert!(a.h.state().dialog.is_none());
     a.quit();
     let b = App::start(&dir, vec![], false);
-    assert_eq!(b.h.state().theme.name, "Aurora");
+    assert_eq!(b.h.state().theme.name, "Tide");
     assert_eq!(b.h.state().config.word_wrap, !wrap);
 }
 
@@ -754,4 +755,106 @@ fn how_quick_is_a_large_file() {
         b.h.step();
     }
     println!("a key with the preview: {:?}", start.elapsed() / 100);
+}
+
+/// A folder with a few files in it, open in the explorer.
+fn folder(dir: &Path) -> App {
+    let work = dir.join("work");
+    for (name, text) in [
+        ("plan.md", "# Plan\n"),
+        ("deep/er/hidden gem.txt", "found\n"),
+        ("list.txt", "one\n"),
+    ] {
+        let path = work.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let paths = vec![work.clone(), work.join("plan.md")];
+    let mut a = App::start(dir, paths, false);
+    a.until("the file opens", |a| a.docs.len() == 1);
+    a
+}
+
+#[test]
+fn a_file_is_found_by_a_part_of_its_name() {
+    let (_t, dir) = home();
+    let mut a = folder(&dir);
+    a.cmd(Key::P);
+    a.until("the names are known", |a| a.all_files.len() == 3);
+    a.write("gem");
+    a.key(Modifiers::NONE, Key::Enter);
+    a.until("the file opens", |a| a.docs.len() == 2);
+    assert_eq!(a.text(), "found\n");
+    assert!(a.h.state().dialog.is_none());
+
+    // Without a name, the file from before comes first: twice the keys go back and forth.
+    a.cmd(Key::P);
+    a.key(Modifiers::NONE, Key::Enter);
+    a.until("the other file shows", |a| a.active == 0);
+    assert_eq!(a.text(), "# Plan\n");
+
+    // Commands are in the same place.
+    let wrap = a.h.state().config.word_wrap;
+    a.cmd(Key::P);
+    a.write(">word wrap");
+    a.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(a.h.state().config.word_wrap, !wrap);
+}
+
+#[test]
+fn a_narrow_window_shows_the_explorer_as_a_drawer() {
+    let (_t, dir) = home();
+    for theme in ["liquid-glass", "miami-sunset"] {
+        let mut a = folder(&dir);
+        a.h.state_mut().config.theme = theme.into();
+        a.steps(20);
+        assert!(a.h.state().side.is_shown());
+        a.h.set_size(vec2(640.0, 480.0));
+        a.steps(30);
+        assert!(!a.h.state().side.is_shown(), "{theme}");
+        a.cmd(Key::B);
+        a.steps(30);
+        assert!(a.h.state().side.is_shown(), "{theme}");
+        // Picking a file is the end of it.
+        a.click_role(Role::TreeItem, "list.txt");
+        a.until("the file opens", |a| a.docs.len() == 2);
+        assert!(!a.h.state().side.is_shown(), "{theme}");
+        // So is a press beside it.
+        a.cmd(Key::B);
+        a.steps(30);
+        assert!(a.h.state().side.is_shown(), "{theme}");
+        let beside = Pos2::new(600.0, 300.0);
+        a.h.event(Event::PointerMoved(beside));
+        for pressed in [true, false] {
+            a.h.event(Event::PointerButton {
+                pos: beside,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+            a.steps(2);
+        }
+        assert!(!a.h.state().side.is_shown(), "{theme}");
+        // With room, the panel is where it was.
+        a.h.set_size(vec2(1180.0, 760.0));
+        a.steps(30);
+        assert!(a.h.state().side.is_shown(), "{theme}");
+        a.quit();
+        fs::remove_dir_all(dir.join("data")).unwrap();
+    }
+}
+
+#[test]
+fn motion_can_be_turned_off() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    a.cmd(Key::Comma);
+    a.click_role(Role::Tab, "Accessibility");
+    a.click_role(Role::Switch, "Reduce motion");
+    assert!(crate::motion::calm(&a.h.ctx));
+    a.click_role(Role::Switch, "Reduce transparency");
+    assert!(a.h.state().config.reduce_transparency);
+    a.quit();
+    let b = App::start(&dir, vec![], false);
+    assert!(b.h.state().config.reduce_motion && b.h.state().config.reduce_transparency);
 }

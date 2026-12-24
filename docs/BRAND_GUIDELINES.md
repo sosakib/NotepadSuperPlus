@@ -97,7 +97,9 @@ Don't lower a limit. Fix the palette.
 
 ## 3. Glass and gradients
 
-The twelve themes of version 2 share one recipe:
+Version 2 has two families of glass. The six liquid themes are described in
+[DESIGN.md](../DESIGN.md), together with buttons, sizes and movement. The twelve themes that glow
+share this recipe:
 
 1. **A sky.** Near black, or near white in the light ones, with three large soft glows in the
    corners. It is painted once behind the whole window.
@@ -115,9 +117,9 @@ Rules that keep it calm:
 
 The ten themes of version 1 are still there, flat and unchanged, for everyone who prefers them.
 
-| Glass, dark | Glass, light | Classic |
-|---|---|---|
-| Miami Sunset, Aurora, Ocean Glass, Ultraviolet, Emerald Mist, Rose Quartz, Golden Hour, Graphite | Daybreak, Glacier, Lilac Cloud, Mint Paper | Apple Dark, Apple Light, Midnight Blue, GitHub, Nord, Catppuccin, Everforest, Solarized Light, Minimal Monochrome, High Contrast |
+| Liquid glass | Glass, dark | Glass, light | Classic |
+|---|---|---|---|
+| Liquid Glass, Liquid Glass Light, Claret, Claret Night, Tide, Dusk | Miami Sunset, Aurora, Ocean Glass, Ultraviolet, Emerald Mist, Rose Quartz, Golden Hour, Graphite | Daybreak, Glacier, Lilac Cloud, Mint Paper | Apple Dark, Apple Light, Midnight Blue, GitHub, Nord, Catppuccin, Everforest, Solarized Light, Minimal Monochrome, High Contrast |
 
 ---
 

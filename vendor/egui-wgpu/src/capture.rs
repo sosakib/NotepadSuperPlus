@@ -116,20 +116,13 @@ impl CaptureState {
         }
     }
 
-    /// Handles copying from the [`CaptureState`] texture to the buffer, and to the surface
-    /// texture when there is one to present to.
+    /// Handles copying from the [`CaptureState`] texture to the buffer.
     /// Pass the returned buffer to [`CaptureState::read_screen_rgba`] to read the data back to the cpu.
     pub fn copy_textures(
         &mut self,
         device: &wgpu::Device,
-        output_frame: Option<&wgpu::SurfaceTexture>,
         encoder: &mut wgpu::CommandEncoder,
     ) -> wgpu::Buffer {
-        debug_assert!(
-            output_frame.is_none_or(|frame| frame.texture.size() == self.texture.size()),
-            "Texture sizes must match, `CaptureState::update` was probably not called"
-        );
-
         // It would be more efficient to reuse the Buffer, e.g. via some kind of ring buffer, but
         // for most screenshot use cases this should be fine. When taking many screenshots (e.g. for a video)
         // it might make sense to revisit this and implement a more efficient solution.
@@ -158,32 +151,39 @@ impl CaptureState {
             tex_extent,
         );
 
-        // Blit to the surface, for the frame that is actually shown. A hidden window has no
-        // surface texture to blit to, and nothing to show: the capture above is all we want.
-        if let Some(output_frame) = output_frame {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("texture_copy"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &output_frame.texture.create_view(&Default::default()),
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: None,
-                occlusion_query_set: None,
-                timestamp_writes: None,
-                multiview_mask: None,
-            });
-
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.bind_group, &[]);
-            pass.draw(0..3, 0..1);
-        }
-
         buffer
+    }
+
+    /// Copies the texture to the surface, for the frame that is actually shown. A hidden window
+    /// has no surface texture, and nothing to show.
+    ///
+    /// Notepad Super Plus: this was a part of [`Self::copy_textures`].
+    pub fn present(&self, output_frame: &wgpu::SurfaceTexture, encoder: &mut wgpu::CommandEncoder) {
+        debug_assert!(
+            output_frame.texture.size() == self.texture.size(),
+            "Texture sizes must match, `CaptureState::update` was probably not called"
+        );
+
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("texture_copy"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &output_frame.texture.create_view(&Default::default()),
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: None,
+            occlusion_query_set: None,
+            timestamp_writes: None,
+            multiview_mask: None,
+        });
+
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bind_group, &[]);
+        pass.draw(0..3, 0..1);
     }
 
     /// Handles copying from the [`CaptureState`] texture to the surface texture and the cpu
