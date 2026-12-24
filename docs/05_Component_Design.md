@@ -1,5 +1,8 @@
 # 05 — Component Design
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [03_System_Architecture.md](03_System_Architecture.md) · [04_UI_UX_Guidelines.md](04_UI_UX_Guidelines.md) · [06_Data_Flow.md](06_Data_Flow.md)
 
 ---

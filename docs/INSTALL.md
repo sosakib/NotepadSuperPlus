@@ -1,79 +1,81 @@
-# Installing Notepad Super Plus
+# Installing
 
-Windows 10 or 11, 64-bit.
+Get the newest version from the [Releases page](https://github.com/sosakib/NotepadSuperPlus/releases).
 
-## Download
-
-Grab the latest installer from the [Releases page](https://github.com/sosakib/NotepadSuperPlus/releases).
-
-| File | Use this if |
+| System | File |
 |---|---|
-| `Notepad.Super.Plus_<version>_x64-setup.exe` | **Recommended.** NSIS installer, per-user, no admin rights needed. |
-| `Notepad.Super.Plus_<version>_x64_en-US.msi` | You deploy via Group Policy, Intune or another MSI-based tool. |
+| Windows 10 or 11, 64 bit | `…-windows-x64-setup.exe`, or `…-portable.zip` to run it without installing |
+| macOS 11 or later, Intel and Apple | `…-macos-universal.dmg` |
+| Debian, Ubuntu, Mint | `…_amd64.deb` |
+| Any other Linux, 64 bit | `….AppImage`, or `….tar.gz` with an install script |
 
-## The SmartScreen warning
+## The warning at the first start
 
-**The installers are not code-signed yet**, so Windows will show:
+The packages are **not signed yet**, because certificates cost money every year. Windows and
+macOS warn about every unsigned program, whatever is in it.
 
-> Windows protected your PC — Microsoft Defender SmartScreen prevented an unrecognised app from starting.
+* **Windows:** choose *More info*, then *Run anyway*.
+* **macOS:** open the app once, close the message, then choose *Open Anyway* under
+  *System Settings → Privacy & Security*.
 
-This is expected, and it is what an unsigned installer looks like regardless of what it contains.
-To proceed: **More info → Run anyway**.
-
-If you would rather verify before trusting it, check the checksum first (below), and note that
-every line of this app is public — you can build it yourself from source.
-
-Code signing is on the roadmap; it needs a purchased certificate.
-
-## Verify the download (optional)
-
-Each release ships `SHA256SUMS.txt`.
+To make sure that a download is the published one, compare it with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash '.\Notepad.Super.Plus_1.5.0_x64-setup.exe' -Algorithm SHA256
+Get-FileHash .\notepad-super-plus-2.0.0-windows-x64-setup.exe
 ```
 
-Compare the result against the matching line in `SHA256SUMS.txt`. They should match exactly,
-case-insensitively.
+```sh
+sha256sum -c SHA256SUMS.txt --ignore-missing     # Linux
+shasum -a 256 notepad-super-plus-*.dmg           # macOS
+```
 
-## What the installer does
+## Windows
 
-- Installs to `%LOCALAPPDATA%\Programs\Notepad Super Plus` (per-user — no admin prompt)
-- Adds a Start Menu entry
-- Registers **"Open with Notepad Super Plus"** in Explorer's right-click menu for roughly 85
-  text and code extensions — Markdown, JSON, YAML, TOML, XML, HTML, CSS, JavaScript,
-  TypeScript, Python, Rust, Go, Java, Kotlin, C/C++, C#, Swift, Dart, PHP, SQL, shell and
-  batch scripts, `.gitignore`, and more. The full list is in
-  [`src-tauri/windows/hooks.nsh`](../src-tauri/windows/hooks.nsh).
-  - **On Windows 11 the entry sits under "Show more options"** (or press Shift+F10 to open
-    that menu directly). Windows 11 reserves its compact top-level menu for apps that ship a
-    signed COM handler with package identity; every app without one — including 7-Zip and
-    Notepad++ — appears in the same place. Windows 10 shows the entry directly.
-- Declares file associations for Markdown and `.txt` only — it does **not** steal your
-  existing default handler for anything, and adding the context-menu entry above does not
-  change which application opens a file when you double-click it
-- Adds an entry to *Apps & features* for uninstalling
+The setup program installs for you alone and never asks for an administrator. If version 1 is
+installed it takes its place, and **your settings, recent files and open tabs are kept**. (The
+MSI of version 1 has to be removed by hand. There is no MSI any more. For unattended
+installation run the setup program with `/S`.)
 
-It does not install a service, a background task, a browser extension, or an updater.
+It gives every supported file type its own icon and offers the app under *Open with*. It
+**doesn't take a type away** from the program that opens it now. To hand one over, use
+*Settings → Apps → Default apps*. Files that no program opens yet open in this one.
 
-## Uninstall
+There is also an entry in the context menu of files. Windows 11 keeps it under *Show more
+options*.
 
-**Settings → Apps → Installed apps → Notepad Super Plus → Uninstall**, or run the uninstaller
-from the install directory.
+To remove the app use *Settings → Apps*. Settings stay in `%APPDATA%\app.notepadsuperplus`.
 
-The uninstaller removes the app, its Start Menu entry, and the Explorer context-menu
-registrations. Your documents are never touched.
+## macOS
 
-Settings and recent-files history live in `%APPDATA%\app.notepadsuperplus` and are left behind
-deliberately, so reinstalling restores your preferences. Delete that folder for a clean removal.
+Open the disk image and drag the app to *Applications*. To open all files of a type with it,
+select one, press ⌘I, choose the app under *Open with* and press *Change All*. From then on
+these files also show its icon.
 
-## Building from source instead
+Settings are in `~/Library/Application Support/app.notepadsuperplus`.
 
-See [BUILD.md](BUILD.md). You need Node ≥ 20, pnpm 9, Rust ≥ 1.77 and the
-[Tauri 2 Windows prerequisites](https://tauri.app/start/prerequisites/).
+## Linux
+
+```sh
+sudo apt install ./notepad-super-plus_2.0.0_amd64.deb
+```
+
+or, without root, with the archive:
+
+```sh
+tar xf notepad-super-plus-2.0.0-linux-x86_64.tar.gz
+cd notepad-super-plus-2.0.0-linux-x86_64
+./install.sh             # to ~/.local
+./install.sh --remove    # and away again
+```
+
+or make the AppImage executable and start it.
+
+On Linux an icon belongs to a file type and not to a program. While the package is installed,
+the new icons therefore show for these types everywhere, unless your icon theme has its own.
+
+Settings are in `~/.local/share/app.notepadsuperplus`.
 
 ## Privacy
 
-No telemetry, no analytics, no network calls. The app makes no outbound connections — there is
-no update check, no crash reporter, and no remote resource loading in the Markdown preview. Your
-files stay on your machine.
+The app makes no network connections. There is no update check, no telemetry and no crash
+reporter, and the preview doesn't load pictures from the web.

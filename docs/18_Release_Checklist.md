@@ -1,5 +1,8 @@
 # 18 — Release Checklist
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [14_Git_Workflow.md](14_Git_Workflow.md) §5–6 · [10_Testing_Strategy.md](10_Testing_Strategy.md) §6 · [08_Security_Model.md](08_Security_Model.md) §5
 
 Executed for every release; copy into the release-tracking issue and check items there. Hotfix waiver: only §3 manual matrix and §6 comms may be trimmed ([14] §5) — signing, tests, and integrity steps are never waived.

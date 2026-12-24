@@ -1,5 +1,8 @@
 # 09 — Performance Strategy
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [01_Product_Requirements.md](01_Product_Requirements.md) §12 · [03_System_Architecture.md](03_System_Architecture.md) §3 · [10_Testing_Strategy.md](10_Testing_Strategy.md) §5
 
 Performance is a P0 feature with hard budgets. Every budget below is CI-benchmarked; a regression beyond tolerance blocks merge.

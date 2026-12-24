@@ -8,7 +8,7 @@ body:
         Before proposing, please check the **non-goals** in
         [docs/00_Project_Vision.md](../blob/main/docs/00_Project_Vision.md) §6 and the
         [Future Features](../blob/main/docs/19_Future_Features.md) verdict tables — this
-        project is deliberately Markdown-only and rejects some categories by policy.
+        project is deliberately small: it edits text and previews Markdown.
   - type: textarea
     id: problem
     attributes:
@@ -30,10 +30,10 @@ body:
     id: fit
     attributes:
       label: Vision fit self-check
-      description: Does this stay within a focused, fast, private, Markdown-only editor?
+      description: Does this stay within a focused, fast and private editor?
       options:
-        - "Yes — it's core Markdown editing/viewing"
-        - "Maybe — it could be a future plugin"
-        - "Unsure — happy to discuss"
+        - "Yes, it is about editing text or previewing Markdown"
+        - "Maybe, it is a little beside it"
+        - "Unsure, happy to discuss"
     validations:
       required: true

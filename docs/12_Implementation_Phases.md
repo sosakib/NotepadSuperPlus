@@ -1,5 +1,8 @@
 # 12 — Implementation Phases
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [11_Roadmap.md](11_Roadmap.md) · [01_Product_Requirements.md](01_Product_Requirements.md) · [10_Testing_Strategy.md](10_Testing_Strategy.md) · [20_Master_Project_Plan.md](20_Master_Project_Plan.md)
 
 Twelve phases. Each lists objectives, deliverables, dependencies, acceptance criteria (AC — referencing requirement IDs), testing checklist, risks, and effort (1 senior engineer-week units; parallelizable phases noted). **No phase starts until its dependencies' ACs are green in CI.**

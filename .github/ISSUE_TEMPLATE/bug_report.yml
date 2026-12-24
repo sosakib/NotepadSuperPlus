@@ -11,19 +11,21 @@ body:
     id: version
     attributes:
       label: App version
-      description: Help → About, or the release tag. Include "built from source @ <commit>" if applicable.
-      placeholder: v1.0.1
+      description: Settings → About, or the release tag. Include "built from source @ <commit>" if applicable.
+      placeholder: v2.0.0
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
       label: Operating system
-      description: Windows-first project; other OSes are not yet supported.
       options:
         - Windows 11
         - Windows 10
-        - Other (unsupported — note in description)
+        - macOS (Apple processor)
+        - macOS (Intel processor)
+        - Ubuntu, Debian or Mint
+        - Another Linux (name it below)
     validations:
       required: true
   - type: textarea

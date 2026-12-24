@@ -1,5 +1,8 @@
 # 03 — System Architecture
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [02_Technology_Evaluation.md](02_Technology_Evaluation.md) · [05_Component_Design.md](05_Component_Design.md) · [06_Data_Flow.md](06_Data_Flow.md) · [07_File_System_Architecture.md](07_File_System_Architecture.md) · [16_API_Design.md](16_API_Design.md)
 
 ---

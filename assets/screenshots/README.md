@@ -1,25 +1,21 @@
-# `assets/screenshots/`
+# Pictures of the app
 
-Product screenshots used by the root [README](../../README.md).
+Used by the [README](../../README.md). All show version 2 in a window of 1180 by 760 points, at
+twice the resolution, with the same small project open.
 
-| File | Surface | Theme |
+| File | Shows | Theme |
 |---|---|---|
-| `split-view.png` | Split mode — source and preview, scroll-synced | Solarized Light |
-| `editor.png` | Source editor, explorer, recent files | Solarized Light |
-| `preview.png` | Rendered Markdown preview | Solarized Light |
-| `themes.png` | Preferences → Appearance, theme picker | Apple Dark |
-| `about.png` | Preferences → About | Apple Dark |
+| `themes/*.webp` | Text and preview side by side, once in each of the 22 themes | The file name is the `id` in [`theme.rs`](../../crates/nsp-core/src/theme.rs) |
+| `one-window.webp` | Strips from the twelve glass themes, put together | All twelve |
+| `welcome.webp` | The start page | Miami Sunset |
+| `code.webp` | A Python file | Ocean Glass |
+| `find.webp` | Find and replace | Golden Hour |
+| `search.webp` | Search in a folder | Emerald Mist |
+| `outline.webp` | The outline and the preview | Aurora |
+| `palette.webp` | The command palette | Rose Quartz |
+| `settings.webp` | The settings | Lilac Cloud |
+| `export.webp` | The export dialog | Glacier |
 
-All captured at 1920×1152 on a 100 % scale display.
-
-## Replacing or adding one
-
-- Match the existing size so the README grid stays aligned.
-- Open a real document with real prose — not lorem ipsum, not an empty buffer.
-- No personal file paths in the title bar, explorer or recent-files list.
-- Prefer PNG. These are already well compressed; do not re-encode as JPEG, the text will smear.
-
-> Several of these show the app previewing its own README, where the shields.io badges render as
-> broken-image icons. That is correct behaviour rather than a bug: the preview blocks remote
-> resources under a strict CSP, which is the same reason the app makes no network calls at all.
-> If you reshoot, a document without remote images will look cleaner.
+For new ones: the same size and the same project, a real document with real prose, and no personal
+paths or names. A new theme needs a picture in `themes/` and a place in the README. The corners are
+rounded and have a thin edge, so that light windows stand out on a white page.

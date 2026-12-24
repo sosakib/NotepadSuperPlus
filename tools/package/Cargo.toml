@@ -1,0 +1,13 @@
+[package]
+name = "nsp-package"
+description = "Builds the installers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+image = { version = "0.25.10", default-features = false, features = ["bmp"] }
+nsp-core = { path = "../../crates/nsp-core" }
+nsp-icons = { path = "../icons" }

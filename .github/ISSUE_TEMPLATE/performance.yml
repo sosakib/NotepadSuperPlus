@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Performance is a P0 feature with hard budgets
-        ([docs/09_Performance_Strategy.md](../blob/main/docs/09_Performance_Strategy.md) §1).
+        Speed is a feature here. What was measured so far is in
+        [docs/22_Rust_Rewrite.md](../blob/main/docs/22_Rust_Rewrite.md#measured).
         Concrete numbers help enormously.
   - type: dropdown
     id: area
@@ -26,16 +26,16 @@ body:
     id: measurement
     attributes:
       label: Measurement
-      description: What did you observe vs the budget? Include numbers and how you measured.
+      description: What did you see, and what did you expect? Include numbers and how you measured.
       placeholder: |
-        e.g. Cold start ~1.2 s (budget < 500 ms), measured with ...
+        e.g. The window needs 1.2 s to appear, measured with ...
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: Environment
-      description: OS build, CPU, RAM, disk (SSD/HDD), file size / workspace size, tab count.
+      description: System and version, processor, graphics card, memory, size of the file or folder, number of tabs.
     validations:
       required: true
   - type: input

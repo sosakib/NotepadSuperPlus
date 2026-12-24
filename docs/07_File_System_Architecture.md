@@ -1,5 +1,8 @@
 # 07 — File System Architecture
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [03_System_Architecture.md](03_System_Architecture.md) · [08_Security_Model.md](08_Security_Model.md) · [06_Data_Flow.md](06_Data_Flow.md)
 
 All filesystem access lives in the Rust core (`nsp-core::fs`). The webview has **no** direct fs capability.

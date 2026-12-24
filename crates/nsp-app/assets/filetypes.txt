@@ -1,0 +1,16 @@
+# family | gradient from | gradient to | extensions
+Markdown | #ff9a3c | #ee3f7c | md markdown mdown mkd mdx
+Text | #9fb0cc | #5f7396 | txt log rst tex diff patch
+Data | #ffc93c | #f08a24 | json jsonc csv
+Config | #8f9bb3 | #56607a | yaml yml toml xml ini cfg conf properties env gitignore gitattributes editorconfig dockerfile
+Web | #ff7a59 | #e0357a | html htm vue svelte svg
+Style | #4fc3ff | #6a5cff | css scss sass less
+Script | #ffd84d | #f2a51e | js jsx mjs cjs
+Typed script | #4aa8ff | #2563eb | ts tsx
+Systems | #ff8f6b | #c2412d | rs go zig
+Native | #5cc8ff | #3b5bdb | c h cpp cc cxx hpp cs m mm
+App | #b388ff | #6d3df0 | swift java kt kts dart scala groovy gradle
+Dynamic | #4fd1a5 | #1f8f8b | py rb php lua pl r jl
+Functional | #e08bff | #9333ea | ex exs erl hs clj elm
+Query | #5ee0d0 | #1291b5 | sql graphql proto
+Shell | #6b7a99 | #323d57 | sh bash zsh ps1 psm1 psd1 bat cmd

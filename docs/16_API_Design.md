@@ -1,5 +1,8 @@
 # 16 — API Design (IPC Contract)
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [03_System_Architecture.md](03_System_Architecture.md) · [06_Data_Flow.md](06_Data_Flow.md) · [08_Security_Model.md](08_Security_Model.md)
 
 The IPC surface between webview and Rust core is the application's internal API. It is small, typed end-to-end, versioned, and security-reviewed per addition ([13] §8).

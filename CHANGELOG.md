@@ -9,6 +9,34 @@ and hand-curated before each release (see [docs/14_Git_Workflow.md](docs/14_Git_
 
 ## [Unreleased]
 
+## [2.0.0] (not released yet)
+
+The app was written again from the ground up, in Rust and nothing else, and got a new look.
+It isn't a web page in a window any more. How it is built: [docs/22_Rust_Rewrite.md](docs/22_Rust_Rewrite.md).
+
+### Added
+- **macOS and Linux.** A disk image for Intel and Apple processors, a Debian package, an
+  AppImage, an archive, and a portable version for Windows.
+- **Twelve glass themes**, eight dark and four light, with glowing backgrounds, translucent panels
+  and gradients. Miami Sunset and, on light systems, Daybreak are the new defaults. All ten themes of version 1 are still there.
+- **A new logo**, and **an icon for each of about ninety file types** with its ending on it. They
+  show in the tabs, in the explorer of the app, and in the file manager of the system.
+- **Unsaved text survives a crash** and is offered at the next start.
+- Alerts (`> [!NOTE]`) and pictures from the disk in the preview, and colours for code in about
+  200 languages.
+- Files open in a new window with `--new-window`.
+- Bundled fonts: Inter, Cascadia Code and JetBrains Mono. The app looks as designed everywhere.
+
+### Changed
+- **The Windows setup gives every file type its own icon** and takes the place of version 1.
+  Settings, recent files and open tabs are kept. A type that belongs to another program stays
+  with it.
+- Settings are read from the same file as before.
+
+### Removed
+- The MSI. The setup program installs without questions with `/S`.
+- React, CodeMirror, Tauri, Node and the web view, with everything they brought along.
+
 ## [1.5.0] — 2026-10-13
 
 ### Added
@@ -420,7 +448,8 @@ this and 1.0.0.
 - Master execution roadmap ([docs/ROADMAP.md](docs/ROADMAP.md)) covering Stages 0–15 (Windows-first to v1.0)
   plus the deferred macOS migration milestone.
 
-[Unreleased]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/sosakib/NotepadSuperPlus/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.0.1...v1.5.0
 [1.0.1]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/sosakib/NotepadSuperPlus/releases/tag/v1.0.0

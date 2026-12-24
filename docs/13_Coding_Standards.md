@@ -1,5 +1,8 @@
 # 13 — Coding Standards
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [14_Git_Workflow.md](14_Git_Workflow.md) · [15_Contribution_Guide.md](15_Contribution_Guide.md) · [05_Component_Design.md](05_Component_Design.md)
 
 Enforced by tooling wherever possible; review enforces the remainder. "Should" means justify deviations in the PR; "must" means CI blocks.

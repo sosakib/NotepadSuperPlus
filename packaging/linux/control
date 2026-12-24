@@ -1,0 +1,13 @@
+Package: @EXE@
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Notepad Super Plus contributors <noreply@github.com>
+Installed-Size: @SIZE@
+Depends: libc6 (>= 2.35), libgcc-s1, libegl1, libgl1, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-egl1
+Recommends: xdg-desktop-portal, shared-mime-info, desktop-file-utils, hicolor-icon-theme
+Section: editors
+Priority: optional
+Homepage: https://github.com/sosakib/NotepadSuperPlus
+Description: @SUMMARY@
+ A fast native editor with a live Markdown preview, folders, search and
+ themes. No accounts and no telemetry. Everything stays on this computer.

@@ -1,15 +1,15 @@
 name: CodeQL
 
-# Static analysis for the JS/TS and Rust code (docs/08_Security_Model.md §6).
+# Static analysis (docs/08_Security_Model.md).
 
 on:
   workflow_dispatch:
   push:
     branches: [main, develop]
-    paths: ["src/**", "src-tauri/**"]
+    paths: ["crates/**", "tools/**", ".github/workflows/**"]
   pull_request:
     branches: [main, develop]
-    paths: ["src/**", "src-tauri/**"]
+    paths: ["crates/**", "tools/**", ".github/workflows/**"]
   schedule:
     - cron: "0 3 * * 1"
 
@@ -24,17 +24,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - language: javascript-typescript
-            build-mode: none
-          - language: rust
-            build-mode: none
+        language: [rust, actions]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: github/codeql-action/init@1190a975f95ce23525efb6a3fc21ea29567c1b52 # v3
         with:
           languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.build-mode }}
+          build-mode: none
       - uses: github/codeql-action/analyze@1190a975f95ce23525efb6a3fc21ea29567c1b52 # v3
         with:
           category: "/language:${{ matrix.language }}"

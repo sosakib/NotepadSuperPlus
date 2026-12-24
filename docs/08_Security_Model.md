@@ -1,5 +1,8 @@
 # 08 — Security Model
 
+> **This describes version 1** and is kept for its reasoning. Version 2 works differently:
+> [22_Rust_Rewrite.md](22_Rust_Rewrite.md).
+
 **Related:** [07_File_System_Architecture.md](07_File_System_Architecture.md) · [16_API_Design.md](16_API_Design.md) · [18_Release_Checklist.md](18_Release_Checklist.md)
 
 ---
