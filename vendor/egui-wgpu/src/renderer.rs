@@ -120,6 +120,53 @@ pub trait CallbackTrait: Send + Sync {
     );
 }
 
+/// Notepad Super Plus: a paint callback that can read what was painted below it.
+///
+/// A render pass cannot read the picture it draws. The painter ends the pass before such a
+/// callback, hands over the frame so far, and goes on in a new pass.
+pub struct BackdropCallback(Box<dyn BackdropTrait>);
+
+impl BackdropCallback {
+    pub fn new_paint_callback(
+        rect: epaint::emath::Rect,
+        callback: impl BackdropTrait + 'static,
+    ) -> epaint::PaintCallback {
+        epaint::PaintCallback {
+            rect,
+            callback: std::sync::Arc::new(Self(Box::new(callback))),
+        }
+    }
+
+    /// Whether any of the shapes needs a frame that can be read.
+    pub fn is_in(paint_jobs: &[epaint::ClippedPrimitive]) -> bool {
+        paint_jobs.iter().any(|job| match &job.primitive {
+            Primitive::Callback(c) => c.callback.is::<Self>(),
+            _ => false,
+        })
+    }
+}
+
+/// Notepad Super Plus: see [`BackdropCallback`].
+pub trait BackdropTrait: Send + Sync {
+    /// `frame` can be drawn into, copied from and sampled.
+    fn paint(
+        &self,
+        info: &PaintCallbackInfo,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::Texture,
+        resources: &mut CallbackResources,
+    );
+}
+
+/// Notepad Super Plus: how far the shapes of a frame have been painted.
+#[derive(Clone, Copy, Default)]
+pub struct Progress {
+    job: usize,
+    mesh: usize,
+}
+
 /// Information about the screen used for rendering.
 #[derive(Clone, Copy)]
 pub struct ScreenDescriptor {
@@ -567,6 +614,20 @@ impl Renderer {
         paint_jobs: &[epaint::ClippedPrimitive],
         screen_descriptor: &ScreenDescriptor,
     ) {
+        // Notepad Super Plus: the rest of this function moved to `render_some`.
+        let mut progress = Progress::default();
+        while self.render_some(render_pass, paint_jobs, screen_descriptor, &mut progress) {}
+    }
+
+    /// Notepad Super Plus: paints until the next [`BackdropCallback`], and returns whether
+    /// there is one. [`Self::paint_backdrop`] comes next then, in no render pass.
+    pub fn render_some(
+        &self,
+        render_pass: &mut wgpu::RenderPass<'static>,
+        paint_jobs: &[epaint::ClippedPrimitive],
+        screen_descriptor: &ScreenDescriptor,
+        progress: &mut Progress,
+    ) -> bool {
         profiling::function_scope!();
 
         let pixels_per_point = screen_descriptor.pixels_per_point;
@@ -576,14 +637,18 @@ impl Renderer {
         // run.
         let mut needs_reset = true;
 
-        let mut index_buffer_slices = self.index_buffer.slices.iter();
-        let mut vertex_buffer_slices = self.vertex_buffer.slices.iter();
+        let mut index_buffer_slices = self.index_buffer.slices.iter().skip(progress.mesh);
+        let mut vertex_buffer_slices = self.vertex_buffer.slices.iter().skip(progress.mesh);
 
         for epaint::ClippedPrimitive {
             clip_rect,
             primitive,
-        } in paint_jobs
+        } in &paint_jobs[progress.job..]
         {
+            // Notepad Super Plus: remember the place, in case the pass has to end here.
+            progress.job += 1;
+            progress.mesh += usize::from(matches!(primitive, Primitive::Mesh(_)));
+
             if needs_reset {
                 render_pass.set_viewport(
                     0.0,
@@ -647,6 +712,11 @@ impl Renderer {
                     }
                 }
                 Primitive::Callback(callback) => {
+                    // Notepad Super Plus: this one is painted between two passes.
+                    if callback.callback.is::<BackdropCallback>() {
+                        return true;
+                    }
+
                     let Some(cbfn) = callback.callback.downcast_ref::<Callback>() else {
                         // We already warned in the `prepare` callback
                         continue;
@@ -702,6 +772,35 @@ impl Renderer {
         }
 
         render_pass.set_scissor_rect(0, 0, size_in_pixels[0], size_in_pixels[1]);
+        false
+    }
+
+    /// Notepad Super Plus: runs the callback that [`Self::render_some`] stopped at.
+    #[expect(clippy::too_many_arguments)]
+    pub fn paint_backdrop(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &wgpu::Texture,
+        paint_jobs: &[epaint::ClippedPrimitive],
+        screen_descriptor: &ScreenDescriptor,
+        progress: &Progress,
+    ) {
+        let job = &paint_jobs[progress.job - 1];
+        if let Primitive::Callback(callback) = &job.primitive
+            && let Some(cbfn) = callback.callback.downcast_ref::<BackdropCallback>()
+        {
+            let info = PaintCallbackInfo {
+                viewport: callback.rect,
+                clip_rect: job.clip_rect,
+                pixels_per_point: screen_descriptor.pixels_per_point,
+                screen_size_px: screen_descriptor.size_in_pixels,
+            };
+            let resources = &mut self.callback_resources;
+            cbfn.0
+                .paint(&info, device, queue, encoder, frame, resources);
+        }
     }
 
     /// Should be called before [`Self::render`].
@@ -1063,7 +1162,8 @@ impl Renderer {
                     Primitive::Callback(callback) => {
                         if let Some(c) = callback.callback.downcast_ref::<Callback>() {
                             callbacks.push(c.0.as_ref());
-                        } else {
+                        } else if !callback.callback.is::<BackdropCallback>() {
+                            // Notepad Super Plus: the condition above is new.
                             log::warn!("Unknown paint callback: expected `egui_wgpu::Callback`");
                         }
                         acc

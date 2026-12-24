@@ -13,6 +13,30 @@ pub const JETBRAINS: &str = "JetBrains Mono";
 const ICONS: &str = "icons";
 const INTER: &str = "Inter";
 
+/// The steps everything is measured in. DESIGN.md explains when to use which.
+pub mod step {
+    /// Text: key caps and counters, notes and captions, everything else, a lead, titles of
+    /// dialogs, and the start page.
+    pub const TINY: f32 = 11.0;
+    pub const SMALL: f32 = 12.0;
+    pub const BODY: f32 = 13.0;
+    pub const LEAD: f32 = 14.0;
+    pub const TITLE: f32 = 17.0;
+    pub const DISPLAY: f32 = 32.0;
+
+    /// Corners. What lies inside something round is rounder by the distance to its edge:
+    /// a row (8) in a menu (14) that leaves 6 free.
+    pub const CHIP: f32 = 6.0;
+    pub const CONTROL: f32 = 8.0;
+    pub const CARD: f32 = 14.0;
+    pub const SHEET: f32 = 18.0;
+
+    /// Heights: rows in lists and menus, controls, and large targets.
+    pub const LINE: f32 = 28.0;
+    pub const PRESS: f32 = 32.0;
+    pub const TALL: f32 = 36.0;
+}
+
 pub fn color(c: Rgb) -> Color32 {
     Color32::from_rgb(c.0, c.1, c.2)
 }
@@ -110,7 +134,7 @@ pub fn fonts(custom: Option<(&str, Vec<u8>, u32)>) -> FontDefinitions {
     defs
 }
 
-pub fn apply(ctx: &egui::Context, t: &Theme) {
+pub fn apply(ctx: &egui::Context, t: &Theme, calm: bool) {
     let theme = if t.dark {
         egui::Theme::Dark
     } else {
@@ -126,10 +150,10 @@ pub fn apply(ctx: &egui::Context, t: &Theme) {
         ..egui::Style::default()
     };
     style.text_styles = [
-        (TextStyle::Small, ui_font(11.0)),
-        (TextStyle::Body, ui_font(13.0)),
-        (TextStyle::Button, ui_font(13.0)),
-        (TextStyle::Heading, ui_font(18.0)),
+        (TextStyle::Small, ui_font(step::TINY)),
+        (TextStyle::Body, ui_font(step::BODY)),
+        (TextStyle::Button, ui_font(step::BODY)),
+        (TextStyle::Heading, ui_font(step::TITLE)),
         (TextStyle::Monospace, FontId::monospace(13.0)),
     ]
     .into();
@@ -139,16 +163,20 @@ pub fn apply(ctx: &egui::Context, t: &Theme) {
     style.spacing.menu_margin = Margin::same(6);
     style.spacing.scroll = egui::style::ScrollStyle::floating();
     style.interaction.tooltip_delay = 0.4;
+    style.animation_time = if calm { 0.0 } else { crate::motion::QUICK };
+    if calm {
+        style.scroll_animation = egui::style::ScrollAnimation::none();
+    }
     style.interaction.selectable_labels = false;
 
     let v = &mut style.visuals;
-    let radius = CornerRadius::same(6);
+    let radius = CornerRadius::same(step::CONTROL as u8);
     v.override_text_color = None;
     v.panel_fill = color(t.bg_surface);
     v.window_fill = color(t.bg_raised);
     v.window_stroke = Stroke::new(1.0, color(t.border_strong));
-    v.window_corner_radius = CornerRadius::same(12);
-    v.menu_corner_radius = CornerRadius::same(8);
+    v.window_corner_radius = CornerRadius::same(step::CARD as u8);
+    v.menu_corner_radius = CornerRadius::same(step::CONTROL as u8);
     v.extreme_bg_color = color(t.bg_app);
     v.text_edit_bg_color = Some(color(t.bg_app));
     v.faint_bg_color = color(t.bg_hover);

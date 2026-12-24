@@ -7,19 +7,26 @@
 
 mod app;
 mod chrome;
+mod desktop;
 mod dialogs;
 mod doc;
 mod editor;
 mod filetype;
+mod finder;
+mod header;
 mod icons;
 mod images;
 mod instance;
 #[cfg(target_os = "macos")]
 mod macos;
+mod motion;
 mod paint;
+mod palette;
 mod preview;
 mod sidebar;
+mod status;
 mod style;
+mod welcome;
 mod widgets;
 
 #[cfg(test)]
@@ -39,7 +46,8 @@ Usage: notepad-super-plus [--new-window] [FILE or FOLDER]...
   --version      Print the version
   --help         Print this help
 
-Set NSP_DATA_DIR to keep settings in another folder, and NSP_LOG=debug for details.";
+Set NSP_DATA_DIR to keep settings in another folder, and NSP_LOG=debug for details.
+NSP_GLASS=off paints the glass instead of computing it, for a faulty graphics driver.";
 
 fn data_dir() -> Option<PathBuf> {
     match std::env::var_os("NSP_DATA_DIR") {
@@ -112,6 +120,8 @@ fn main() -> ExitCode {
     } else {
         window.with_decorations(false)
     };
+    let sees_desktop = desktop::can_show();
+    window = window.with_transparent(sees_desktop);
     // Later starts put the window back where it was.
     let place = data_dir.join("window.ron");
     let first_start = !place.exists();
@@ -128,10 +138,11 @@ fn main() -> ExitCode {
         paths,
         listener,
         first_start,
+        sees_desktop,
         bench: std::env::var_os("NSP_BENCH_OUT").map(|p| (start, PathBuf::from(p))),
     };
     let start = move |cc: &eframe::CreationContext<'_>| -> Result<Box<dyn eframe::App>, _> {
-        Ok(Box::new(NspApp::new(&cc.egui_ctx, opts)))
+        Ok(Box::new(NspApp::new(cc, opts)))
     };
     match run(native, Box::new(start)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -163,6 +174,13 @@ fn graphics() -> eframe::egui_wgpu::WgpuConfiguration {
         wgpu::Backends::from_env().unwrap_or(wgpu::Backends::DX12 | wgpu::Backends::METAL);
     // It would compile shaders for a kind of drawing the app never does.
     setup.instance_descriptor.flags -= wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL;
+    // The only way to a window on Windows that shows what is behind it.
+    setup
+        .instance_descriptor
+        .backend_options
+        .dx12
+        .presentation_system =
+        wgpu::Dx12SwapchainKind::from_env().unwrap_or(wgpu::Dx12SwapchainKind::DxgiFromVisual);
     setup.power_preference =
         wgpu::PowerPreference::from_env().unwrap_or(wgpu::PowerPreference::LowPower);
     let describe = setup.device_descriptor;

@@ -1,0 +1,24 @@
+[package]
+name = "nsp-glass"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Glass that blurs and bends what is behind it, for egui"
+
+[dependencies]
+egui = { version = "0.38.1", default-features = false }
+
+# The same split as in the app: OpenGL on Linux, Direct3D and Metal elsewhere.
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+egui_glow = { version = "0.38.1", default-features = false }
+tracing = "0.1.45"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+egui-wgpu = { version = "0.38.1", default-features = false }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dev-dependencies]
+pollster = "0.4.0"
+wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "metal", "wgsl"] }

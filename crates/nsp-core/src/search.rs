@@ -86,6 +86,23 @@ pub struct Results {
     pub truncated: bool,
 }
 
+/// More files than this are never listed, so a home folder opened by mistake stays harmless.
+const MAX_FILES: usize = 50_000;
+
+/// Every file under `root` that search would look at, sorted, for jumping to one by name.
+pub fn files(root: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<_> = WalkBuilder::new(root)
+        .require_git(false)
+        .build()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
+        .map(ignore::DirEntry::into_path)
+        .take(MAX_FILES)
+        .collect();
+    out.sort_unstable();
+    out
+}
+
 /// Searches every text file under `root`. Returns `None` when `cancelled` was raised.
 pub fn search(
     root: &Path,
@@ -323,5 +340,21 @@ mod tests {
         assert!(m.preview.chars().count() <= MAX_PREVIEW + 1);
         let short = &search_text(&matcher("b", Options::default()).unwrap(), "    a b  ", 9)[0];
         assert_eq!(short.preview, "a b");
+    }
+
+    #[test]
+    fn lists_files_by_the_same_rules() {
+        let d = tempdir().unwrap();
+        for f in ["b.md", "a.md", "sub/c.txt", "skip/d.log", ".hidden"] {
+            let p = d.path().join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "x").unwrap();
+        }
+        std::fs::write(d.path().join(".gitignore"), "skip/\n").unwrap();
+        let names: Vec<_> = files(d.path())
+            .iter()
+            .map(|p| p.strip_prefix(d.path()).unwrap().to_owned())
+            .collect();
+        assert_eq!(names, ["a.md", "b.md", "sub/c.txt"].map(PathBuf::from));
     }
 }
