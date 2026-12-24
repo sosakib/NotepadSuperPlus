@@ -20,6 +20,16 @@ use nsp_core::text_codec::TextEncoding;
 use nsp_core::theme::{SYSTEM, THEMES, Theme};
 use std::path::{Path, PathBuf};
 
+type Belongs = fn(&Theme) -> bool;
+
+/// How the themes are sorted wherever one picks from them.
+pub const THEME_GROUPS: [(&str, Belongs); 4] = [
+    ("Liquid glass", |x| x.liquid),
+    ("Glass, dark", |x| x.glass && !x.liquid && x.dark),
+    ("Glass, light", |x| x.glass && !x.liquid && !x.dark),
+    ("Classic", |x| !x.glass),
+];
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum SettingsTab {
     Appearance,
@@ -205,22 +215,13 @@ impl NspApp {
         if on != system {
             self.config.theme = if on { SYSTEM.into() } else { t.id.into() };
         }
-        type Belongs = fn(&Theme) -> bool;
-        let kinds: [(&str, Belongs); 4] = [
-            ("Liquid glass", |x| x.liquid),
-            ("Glass, dark", |x| x.glass && !x.liquid && x.dark),
-            ("Glass, light", |x| x.glass && !x.liquid && !x.dark),
-            ("Classic", |x| !x.glass),
-        ];
-        for (name, belongs) in kinds {
+        for (name, belongs) in THEME_GROUPS {
             ui.add_space(14.0);
             let (_, r) = ui.allocate_space(vec2(ui.available_width(), 22.0));
             caption(ui.painter(), t, r.left(), r.center().y, name);
             let list: Vec<&Theme> = THEMES.iter().filter(|x| belongs(x)).collect();
-            // Two cards get the room of three.
-            let n = if list.len() == 2 { 2 } else { 3 };
-            let w = (ui.available_width() - 12.0 * (n as f32 - 1.0)) / n as f32;
-            for row in list.chunks(n) {
+            let w = (ui.available_width() - 12.0 * 2.0) / 3.0;
+            for row in list.chunks(3) {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;

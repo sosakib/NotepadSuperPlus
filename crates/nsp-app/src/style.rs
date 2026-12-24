@@ -25,7 +25,7 @@ pub mod step {
     pub const DISPLAY: f32 = 32.0;
 
     /// Corners. What lies inside something round is rounder by the distance to its edge:
-    /// a row (8) in a menu (14) that leaves 6 free.
+    /// a row (10) in a menu (16) that leaves 6 free.
     pub const CHIP: f32 = 6.0;
     pub const CONTROL: f32 = 10.0;
     pub const CARD: f32 = 16.0;

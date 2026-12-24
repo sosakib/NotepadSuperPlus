@@ -85,6 +85,19 @@ pub fn arrival(ctx: &Context, id: Id, secs: f32) -> f32 {
     ease(t)
 }
 
+/// Whether something is shown for the first time, or again after it was gone.
+pub fn first_frame(ctx: &Context, id: Id) -> bool {
+    let frame = ctx.cumulative_frame_nr();
+    ctx.data_mut(|d| {
+        let seen = d.get_temp_mut_or(id.with("first frame"), (frame, frame));
+        if seen.1 + 1 < frame {
+            seen.0 = frame;
+        }
+        seen.1 = frame;
+        seen.0 == frame
+    })
+}
+
 /// Lets a menu that has just opened glide in from `offset`.
 pub fn glide_in(ui: &Ui, offset: Vec2) {
     let layer = ui.layer_id();

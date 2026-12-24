@@ -5,7 +5,7 @@
 //! on below the tabs and the status bar.
 
 use crate::app::NspApp;
-use crate::dialogs::SettingsTab;
+use crate::dialogs::{SettingsTab, THEME_GROUPS};
 use crate::filetype;
 use crate::icons;
 use crate::motion;
@@ -13,11 +13,11 @@ use crate::paint::{self, Glass};
 use crate::sidebar::Panel;
 use crate::style::{color, step};
 use crate::widgets::{
-    Kind, MAC, Row, button, elided, focus_ring, icon_at, line_at, menu, tip_beside,
+    Kind, MAC, Row, button, caption, elided, focus_ring, icon_at, line_at, menu, tip_beside,
 };
 use eframe::egui::emath::GuiRounding as _;
 use eframe::egui::{
-    self, Color32, CornerRadius, CursorIcon, Id, Popup, PopupCloseBehavior, Rect, RectAlign,
+    self, Align, Color32, CornerRadius, CursorIcon, Id, Popup, PopupCloseBehavior, Rect, RectAlign,
     ResizeDirection, Role, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
     WidgetInfo, pos2, vec2,
 };
@@ -339,7 +339,10 @@ impl NspApp {
                 );
             }
             let resp = rail_icon(ui, t, b, name, c, on, orb);
-            tip_beside(ui, &resp, t, name, id.info().chord);
+            // An open panel shows its own name, and a tag would cover its first lines.
+            if !on {
+                tip_beside(ui, &resp, t, name, id.info().chord);
+            }
             if resp.clicked() {
                 if on {
                     self.side.set_shown(false);
@@ -395,20 +398,30 @@ impl NspApp {
                 picked = Some(SYSTEM);
             }
             separator(ui, t);
+            let opened = motion::first_frame(ui.ctx(), Id::unique("theme menu"));
             egui::ScrollArea::vertical()
-                .max_height(403.0)
+                // Cuts a row in half, which shows that more of them follow.
+                .max_height(408.0)
                 .show(ui, |ui| {
-                    for theme in THEMES {
-                        let on = !system && theme.id == t.id;
-                        let r = Row::new(theme.name).icon(' ').on(on).show(ui, t);
-                        let c = pos2(r.rect.left() + 18.0, r.rect.center().y);
-                        swatch(ui.painter(), c, theme);
-                        if on {
-                            let c = pos2(r.rect.right() - 16.0, r.rect.center().y);
-                            paint::icon(ui.painter(), c, icons::CHECK, 14.0, color(t.accent));
-                        }
-                        if r.clicked() {
-                            picked = Some(theme.id);
+                    for (name, belongs) in THEME_GROUPS {
+                        let (_, r) = ui.allocate_space(vec2(ui.available_width(), 28.0));
+                        caption(ui.painter(), t, r.left() + 10.0, r.center().y + 2.0, name);
+                        for theme in THEMES.iter().filter(|x| belongs(x)) {
+                            let on = !system && theme.id == t.id;
+                            let r = Row::new(theme.name).icon(' ').on(on).show(ui, t);
+                            let c = pos2(r.rect.left() + 18.0, r.rect.center().y);
+                            swatch(ui.painter(), c, theme);
+                            if on {
+                                let c = pos2(r.rect.right() - 16.0, r.rect.center().y);
+                                paint::icon(ui.painter(), c, icons::CHECK, 14.0, color(t.accent));
+                                if opened {
+                                    let at_once = egui::style::ScrollAnimation::none();
+                                    r.scroll_to_me_animation(Some(Align::Center), at_once);
+                                }
+                            }
+                            if r.clicked() {
+                                picked = Some(theme.id);
+                            }
                         }
                     }
                 });
