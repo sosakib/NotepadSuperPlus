@@ -9,6 +9,7 @@
 //! would draw quarters of a circle, so shapes of a visible size are drawn by [`round`] and
 //! [`ring`] here.
 
+use crate::motion;
 use crate::style::{self, color, mix};
 use eframe::egui::{
     self, Align2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, text::LayoutJob,
@@ -41,6 +42,69 @@ pub fn stage(ctx: &egui::Context) -> Stage {
 
 pub fn set_stage(ctx: &egui::Context, stage: Stage) {
     ctx.data_mut(|d| d.insert_temp(egui::Id::NULL, stage));
+}
+
+/// Where the light in the window comes from.
+#[derive(Clone, Copy)]
+struct Lamp {
+    at: Pos2,
+    /// When it began to go round the window once.
+    turned: f64,
+}
+
+fn lamp_id() -> egui::Id {
+    egui::Id::unique("lamp")
+}
+
+/// Sends the lamp round the window once, at the start and when the theme changes.
+pub fn turn_lamp(ctx: &egui::Context) {
+    let turned = ctx.input(|i| i.time);
+    let at = lamp(ctx);
+    ctx.data_mut(|d| d.insert_temp(lamp_id(), Lamp { at, turned }));
+}
+
+/// Moves the lamp. It glides after the pointer, and goes home to the upper left when there is
+/// none. The rims of all panes are lit by it, so their light runs round with it.
+pub fn move_lamp(ctx: &egui::Context, window: Rect) {
+    let home = window.min + vec2(0.14, -0.12) * window.size();
+    let was: Lamp = ctx.data(|d| d.get_temp(lamp_id())).unwrap_or(Lamp {
+        at: home,
+        turned: f64::MIN,
+    });
+    let since = (ctx.input(|i| i.time) - was.turned) as f32;
+    let calm = motion::calm(ctx);
+    let goal = ctx.pointer_hover_pos().filter(|_| !calm).unwrap_or(home);
+    let part =
+        |name: &str, v: f32| motion::spring(ctx, lamp_id().with(name), v, motion::LAMP, true).0;
+    let mut at = pos2(part("x", goal.x), part("y", goal.y));
+    if since < motion::TURN && !calm {
+        let k = (since / motion::TURN).clamp(0.0, 1.0);
+        let k = k * k * (3.0 - 2.0 * k);
+        let from = at - window.center();
+        // On a circle outside the window, so that it passes every edge.
+        let out = from.normalized() * window.size().length() * 0.6;
+        let wide = 1.0 - (2.0 * k - 1.0).powi(4);
+        let turn = egui::emath::Rot2::from_angle(k * std::f32::consts::TAU);
+        at = window.center() + turn * (from + (out - from) * wide);
+        ctx.request_repaint();
+    }
+    ctx.data_mut(|d| d.insert_temp(lamp_id(), Lamp { at, ..was }));
+}
+
+pub fn lamp(ctx: &egui::Context) -> Pos2 {
+    ctx.data(|d| d.get_temp::<Lamp>(lamp_id()))
+        .map_or(Pos2::ZERO, |l| l.at)
+}
+
+/// The colours of the light along a rim: at its strongest, and further away. By day the glass
+/// is brighter than any light, so there it is the hue that shows.
+fn rim_colors(t: &Theme) -> [Color32; 2] {
+    let hot = if t.dark {
+        mix(t.rim, Rgb(255, 255, 255), 0.62)
+    } else {
+        mix(t.rim, t.accent, 0.35)
+    };
+    [hot, color(t.rim)]
 }
 
 /// How much of the desktop the window keeps out where nothing else covers it. The panels add
@@ -443,16 +507,20 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
         (m.tint + 0.08, 0.55)
     };
     let edge = if t.dark { 1.0 } else { 0.0 };
+    let [hot, rim] = rim_colors(t).map(|c| [c.r(), c.g(), c.b()]);
     Some(nsp_glass::Look {
         blur: m.blur,
         tint: [part(base.r()), part(base.g()), part(base.b()), tint],
         bend: m.rim.0 * lens,
         band: m.rim.1,
-        split: 0.14 * lens,
+        // The colours stay together: the rim has the hue of the theme and no other.
+        split: 0.0,
         clear: m.clear * lens,
         saturation: 1.35,
         shine: m.shine * lens * if t.dark { 1.0 } else { 1.3 },
-        prism: t.prism,
+        rim: rim.map(part),
+        hot: hot.map(part),
+        glow: if t.dark { 1.0 } else { 0.8 } * lens,
         edge: [edge, edge, edge, if t.dark { 0.13 } else { 0.11 }],
         shadow: m.shadow.0 * if t.dark { 1.0 } else { 0.42 },
         reach: m.shadow.1,
@@ -471,14 +539,12 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
     let Stage { engine, solid, .. } = stage(p.ctx());
     if let Some(engine) = engine.filter(|_| real) {
         let make = |&(rect, radius, g): &(Rect, f32, Glass)| {
-            let lit = t.liquid && !matches!(g, Glass::Menu | Glass::Dialog);
-            let pointer = p.ctx().pointer_hover_pos().filter(|_| lit);
             Some(nsp_glass::Pane {
                 rect,
                 radius,
                 look: recipe(t, g)?,
                 opacity: p.opacity(),
-                pointer: pointer.filter(|q| rect.expand(40.0).contains(*q)),
+                lamp: lamp(p.ctx()),
             })
         };
         return engine.shape(list.iter().filter_map(make).collect());
@@ -500,6 +566,9 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
         out.push(shadow.as_shape(rect, radius).into());
         out.push(rounded(p, rect, radius, painted(t, g, solid)));
         out.push(ringed(p, rect, radius, line));
+        if t.glass {
+            out.push(rimmed(p, rect, radius, t, 1.0));
+        }
     }
     Shape::Vec(out)
 }
@@ -559,40 +628,26 @@ pub fn edge(t: &Theme) -> Color32 {
     }
 }
 
-/// The lit edge of a clear pane: bright along the top, where the light comes from, and a
-/// third as strong on the other sides. An even line all round would turn the pane into a box.
+/// The lit edge of a clear pane: bright where the lamp is, with an answer on the other side and
+/// a trace of ink or light between them. An even line all round would turn the pane into a box.
 pub fn rim(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
     p.add(rimmed(p, rect, radius, t, strength));
 }
 
 fn rimmed(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) -> Shape {
-    let (top, side) = if t.dark {
-        (
-            Color32::WHITE.gamma_multiply(0.34),
-            Color32::WHITE.gamma_multiply(0.10),
-        )
+    let lamp = lamp(p.ctx());
+    let [hot, rim] = rim_colors(t);
+    let quiet = if t.dark {
+        rim.gamma_multiply(0.14)
     } else {
-        // White cannot be seen on a bright pane, so the sides are drawn in ink.
-        (Color32::WHITE, color(t.fg_primary).gamma_multiply(0.11))
+        color(t.fg_primary).gamma_multiply(0.11)
     };
-    let reach = (rect.height() * 0.3).clamp(4.0, 18.0);
-    let prism = t.prism * 0.8;
+    let full = if t.dark { 0.80 } else { 0.62 };
     band(p, &outline(rect, radius), 1.0, |q| {
-        let up = 1.0 - ((q.y - rect.top()) / reach).clamp(0.0, 1.0);
-        let c = lerp(side, top, up);
-        // The sides are only a trace, so the colours need a little more of them to show.
-        let split = spectrum(rect, q).gamma_multiply(0.20 + 0.30 * up);
-        lerp(c, split, prism).gamma_multiply(strength)
+        let [near, far] = nsp_glass::lit(rect, q, lamp).map(|k| k * k);
+        let light = lerp(rim, hot, near).gamma_multiply(full);
+        lerp(quiet, light, (near + 0.42 * far).min(1.0)).gamma_multiply(strength.min(1.0))
     })
-}
-
-/// White light on its way through a prism: what the rim of real glass does in its shader. The
-/// colours come round twice on the way round the pane.
-fn spectrum(rect: Rect, q: Pos2) -> Color32 {
-    let d = (q - rect.center()) / rect.size().max(Vec2::splat(1.0));
-    let turn = d.y.atan2(d.x) * 2.0;
-    let [r, g, b] = [3.5, 1.4, 5.6].map(|a: f32| 0.70 + 0.30 * (turn + a).cos());
-    egui::Rgba::from_rgb(r, g, b).into()
 }
 
 /// A clear control: a glass button, a field, the frame of a switch. `hot` lights it up, most
@@ -769,7 +824,7 @@ pub fn lens(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32, neon
         p.add(band(p, &ring_, 1.0, |q| {
             let up = 1.0 - ((q.y - rect.top()) / (rect.height() * 0.7)).clamp(0.0, 1.0);
             let c = lerp(low, bright.gamma_multiply(0.85), up);
-            fade(lerp(c, spectrum(rect, q), t.prism * 0.5))
+            fade(c)
         }));
     }
 }
@@ -828,8 +883,8 @@ pub fn rail(t: &Theme) -> Rail {
 
 pub fn card(p: &Painter, rect: Rect, radius: f32, t: &Theme, g: Glass) {
     round(p, rect, radius, fill(t, g));
-    if t.liquid {
-        rim(p, rect, radius, t, 0.8);
+    if t.glass {
+        rim(p, rect, radius, t, 0.7);
     } else {
         ring(p, rect, radius, Stroke::new(1.0, edge(t)));
     }

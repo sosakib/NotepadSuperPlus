@@ -88,7 +88,7 @@ themes. A pane is a callback in the list of shapes, at the place where it lies:
 1. What has been painted so far is copied from the screen.
 2. The copy is blurred by making it smaller and larger again in steps (dual Kawase), which costs
    about the same for a wide blur as for a narrow one.
-3. The pane is drawn from it: bent and split into colours at the edge, tinted, with a rim of light
+3. The pane is drawn from it: bent at the edge, tinted, with a rim of light
    and a shadow.
 
 The shaders exist twice, as GLSL and as WGSL, with the same arithmetic. A change to one belongs
@@ -146,8 +146,8 @@ Nothing was measured on a Mac.
 **What the glass costs** without a graphics card, on Linux in a window of 1500 by 950: 10 ms for a
 frame of *Miami Sunset*, 15 ms for *Liquid Glass* with painted panes, which is what one gets there,
 and 20 ms if real glass is forced. Memory grows by 4 to 8 MB. An idle window draws nothing in any of
-them. With a graphics card, on a Mac with an Apple processor, version 2.1 needs 0.45 ms of the
-processor for a frame of *Liquid Glass* while the pointer moves, and 0.15 ms for *Miami Sunset*.
+them. With a graphics card, on a Mac with an Apple processor, version 2.1 needs 0.35 ms of the
+processor for a frame of *Liquid Glass* while the pointer moves, and 0.12 ms for *Miami Sunset*.
 Version 2.0 needed 0.33 and 0.11. The card's own time wasn't measured. To repeat it:
 `cargo test --release how_long_is_a_frame -- --ignored --nocapture`.
 

@@ -41,8 +41,11 @@ pub struct Look {
     pub saturation: f32,
     /// The light along the rim.
     pub shine: f32,
-    /// How far that light splits into its colours, like in a prism. 0 leaves it white.
-    pub prism: f32,
+    /// Its colour, and the colour where it is strongest.
+    pub rim: [f32; 3],
+    pub hot: [f32; 3],
+    /// How much of it spills over, into the glass and around it.
+    pub glow: f32,
     /// The line around the pane, not premultiplied.
     pub edge: [f32; 4],
     /// The shadow below: how dark, how wide and how far down.
@@ -59,8 +62,17 @@ pub struct Pane {
     pub look: Look,
     /// Less than 1 while the pane appears.
     pub opacity: f32,
-    /// Where the pointer is. The rim catches some light near it.
-    pub pointer: Option<Pos2>,
+    /// Where the light comes from. It runs round the rim when this moves.
+    pub lamp: Pos2,
+}
+
+/// How strongly the rim of a pane is lit at a point: by the lamp, and by its answer on the
+/// opposite side. The shaders work out the same.
+pub fn lit(rect: Rect, at: Pos2, lamp: Pos2) -> [f32; 2] {
+    let near = rect.clamp(lamp);
+    let far = rect.center() - (near - rect.center());
+    let reach = 0.35 * (rect.width() + rect.height()).max(1.0);
+    [near, far].map(|p| (-(at - p).length_sq() / (reach * reach)).exp())
 }
 
 impl Pane {
@@ -173,7 +185,7 @@ impl Area {
 }
 
 /// What the shader needs to know about a pane, in pixels. The order matches the shaders.
-type Uniforms = [[f32; 4]; 9];
+type Uniforms = [[f32; 4]; 11];
 
 fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Uniforms {
     let l = &p.look;
@@ -182,10 +194,7 @@ fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Unifo
     let (w, h) = (p.rect.width() * k, p.rect.height() * k);
     let radius = (p.radius * k).min(w / 2.0).min(h / 2.0);
     let corner = Corner::new(vec2(w, h), radius);
-    let light = p.pointer.map_or([0.0; 3], |q| {
-        let q = at.at(q);
-        [q[0], q[1], 1.0]
-    });
+    let lamp = at.at(p.lamp);
     [
         [x, y, w, h],
         // The rim may not be wider than the corners are round, or its bends would meet in a
@@ -200,15 +209,12 @@ fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Unifo
         l.edge,
         [l.shine, p.opacity.clamp(0.0, 1.0), l.saturation, l.clear],
         [l.shadow, (l.reach * k).max(1.0), l.drop * k, k],
-        [light[0], light[1], light[2], window[1] as f32],
+        [lamp[0], lamp[1], l.glow, window[1] as f32],
         [1.0 / room[0] as f32, 1.0 / room[1] as f32, 0.0, 0.0],
         // The shader divides by the first two.
-        [
-            corner.x.max(0.01),
-            corner.y.max(0.01),
-            corner.power,
-            l.prism,
-        ],
+        [corner.x.max(0.01), corner.y.max(0.01), corner.power, 0.0],
+        [l.rim[0], l.rim[1], l.rim[2], 0.0],
+        [l.hot[0], l.hot[1], l.hot[2], 0.0],
     ]
 }
 
@@ -247,7 +253,9 @@ mod tests {
         clear: 0.5,
         saturation: 1.2,
         shine: 0.5,
-        prism: 0.5,
+        rim: [0.5, 0.8, 1.0],
+        hot: [0.9, 1.0, 1.0],
+        glow: 1.0,
         edge: [1.0, 1.0, 1.0, 0.1],
         shadow: 0.3,
         reach: 20.0,
@@ -272,7 +280,7 @@ mod tests {
                 radius: 12.0,
                 look: LOOK,
                 opacity: 1.0,
-                pointer: None,
+                lamp: pos2(0.0, 0.0),
             };
             let at = Placement {
                 from: rect,
@@ -288,6 +296,22 @@ mod tests {
                     assert!(part.y + part.h <= room[1] >> level);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_light_runs_round_the_rim_with_the_lamp() {
+        let r = Rect::from_min_size(pos2(100.0, 100.0), vec2(200.0, 100.0));
+        for (lamp, bright, dark) in [
+            (pos2(0.0, 0.0), r.left_top(), r.right_top()),
+            (pos2(900.0, 0.0), r.right_top(), r.left_top()),
+            (pos2(900.0, 900.0), r.right_bottom(), r.right_top()),
+        ] {
+            assert!(lit(r, bright, lamp)[0] > 0.99);
+            assert!(lit(r, dark, lamp)[0] < 0.6);
+            // The answer comes from the other side.
+            let other = r.center() - (bright - r.center());
+            assert!(lit(r, other, lamp)[1] > 0.99);
         }
     }
 

@@ -94,7 +94,7 @@ impl NspApp {
             let nav = Rect::from_min_size(r.min, vec2(170.0, r.height()));
             ui.painter()
                 .vline(nav.right(), nav.y_range(), Stroke::new(1.0, paint::edge(t)));
-            let mut y = nav.top() + 12.0;
+            let mut y = nav.top() + 8.0;
             let slot = ui.painter().add(egui::Shape::Noop);
             for (id, c, name) in [
                 (SettingsTab::Appearance, icons::PALETTE, "Appearance"),
@@ -108,7 +108,7 @@ impl NspApp {
                 (SettingsTab::Shortcuts, icons::KEYBOARD, "Shortcuts"),
                 (SettingsTab::About, icons::INFO, "About"),
             ] {
-                let b = Rect::from_min_size(pos2(nav.left() + 10.0, y), vec2(150.0, 36.0));
+                let b = Rect::from_min_size(pos2(nav.left() + 8.0, y), vec2(154.0, 36.0));
                 y += 40.0;
                 let on = *tab == id;
                 let resp = ui.interact(b, Id::unique(("settings", name)), Sense::click());
@@ -119,14 +119,14 @@ impl NspApp {
                     let at =
                         motion::slide(ctx, Id::unique("settings lens"), to, motion::LENS, true);
                     let at = at.translate(nav.min.to_vec2());
-                    p.set(slot, paint::clear(p, at, step::CONTROL + 2.0, t));
+                    p.set(slot, paint::clear(p, at, step::BAR, t));
                     color(t.fg_primary)
                 } else if on {
-                    paint::accent(p, b, step::CONTROL + 2.0, t, 0.0);
+                    paint::accent(p, b, step::BAR, t, 0.0);
                     color(t.gradient_fg)
                 } else {
                     if resp.hovered() {
-                        paint::round(p, b, step::CONTROL + 2.0, paint::lift(t, 0.5));
+                        paint::round(p, b, step::BAR, paint::lift(t, 0.5));
                     }
                     color(t.fg_secondary)
                 };
@@ -145,7 +145,7 @@ impl NspApp {
                         110.0,
                     ),
                 );
-                focus_ring(ui, &resp, b, step::CONTROL + 2.0, t);
+                focus_ring(ui, &resp, b, step::BAR, t);
                 if resp.clicked() {
                     *tab = id;
                 }
@@ -867,7 +867,7 @@ fn shortcuts(ui: &mut Ui, t: &Theme) {
                 r.width() - 140.0,
             ),
         );
-        keys_at(p, t, r.right(), r.center().y, chord);
+        keys_at(p, t, r.right(), r.center().y, chord, step::CHIP);
     }
 }
 

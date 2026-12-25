@@ -54,7 +54,8 @@ is a pleasure to look at.
 
 - Thirty themes, eight of them of real glass that bends the light behind it
 - A light and a dark icon, for the app and for its files
-- Corners that bend gradually, like those of a phone
+- Corners that bend gradually and fit into each other, as on Apple's devices
+- A light that runs round every panel, in the colour of the theme
 - A side menu with a lens that follows your pointer, and five other ways if you like one better
 
 **Looking after your files**
@@ -124,7 +125,7 @@ card, or with *Reduce transparency*, the same look is painted in solid colours.
 </tr>
 <tr>
 <td width="33%"><a href="assets/screenshots/themes/lagoon.webp"><img src="assets/screenshots/themes/lagoon.webp" alt="The app in the theme Lagoon"></a><br><b>Lagoon</b><br><sub>Deep teal glass with a mint glow</sub></td>
-<td width="33%"><a href="assets/screenshots/themes/prism.webp"><img src="assets/screenshots/themes/prism.webp" alt="The app in the theme Prism"></a><br><b>Prism</b><br><sub>Black glass that splits white light into its colours</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/prism.webp"><img src="assets/screenshots/themes/prism.webp" alt="The app in the theme Prism"></a><br><b>Prism</b><br><sub>Black glass with a silver glow</sub></td>
 </tr>
 </table>
 

@@ -30,9 +30,9 @@ const NOTICE: f32 = 46.0;
 /// Below this width the side panel lies over the text instead of beside it.
 const NARROW: f32 = 760.0;
 /// Free space around the floating sheets, between them, and around the bars on them.
-const MARGIN: f32 = 10.0;
+const MARGIN: f32 = step::WINDOW - step::PANEL;
 const GAP: f32 = 8.0;
-const INSET: f32 = 6.0;
+const INSET: f32 = step::PANEL - step::BAR;
 
 /// Where everything goes in this frame.
 struct Zones {
@@ -52,12 +52,13 @@ impl NspApp {
         let full = ui.ctx().content_rect();
         let t = self.theme;
         self.side.set_narrow(full.width() < NARROW);
+        paint::move_lamp(ui.ctx(), full);
         let z = self.zones(ui.ctx(), full);
         // The desktop is a better scene than any that could be painted.
         if self.shows_desktop() {
             paint::backdrop(ui.painter(), full, t, paint::veil(t));
         } else if t.liquid {
-            paint::scene(ui.painter(), full, z.page, step::SHEET, t);
+            paint::scene(ui.painter(), full, z.page, step::PANEL, t);
         } else {
             paint::backdrop(ui.painter(), full, t, 1.0);
         }
@@ -80,11 +81,11 @@ impl NspApp {
             if self.docs.is_empty() {
                 fade[0] = 0.0;
             }
-            paint::scroll_edges(ui.painter(), z.page.shrink(0.5), step::SHEET, fade, t);
+            paint::scroll_edges(ui.painter(), z.page.shrink(0.5), step::PANEL, fade, t);
             if !self.shows_desktop() {
-                paint::page_edge(ui.painter(), z.page, step::SHEET, t);
+                paint::page_edge(ui.painter(), z.page, step::PANEL, t);
             }
-            paint::rim(ui.painter(), z.page, step::SHEET, t, 0.9);
+            paint::rim(ui.painter(), z.page, step::PANEL, t, 0.9);
         }
 
         let bars = ui.painter().add(Shape::Noop);
@@ -120,7 +121,8 @@ impl NspApp {
     fn zones(&self, ctx: &egui::Context, full: Rect) -> Zones {
         let t = self.theme;
         let (margin, gap, header, inset) = if t.liquid {
-            (MARGIN, GAP, HEADER + 8.0, INSET)
+            // The capsules in the header are 36 high and stand as far from the edge as the panels.
+            (MARGIN, GAP, 36.0 + 2.0 * MARGIN, INSET)
         } else {
             (0.0, 0.0, HEADER, 0.0)
         };
@@ -163,7 +165,7 @@ impl NspApp {
         if t.liquid {
             tabs = Rect::from_min_size(
                 page.min + Vec2::splat(inset),
-                vec2(page.width() - 2.0 * inset, TABS - 2.0),
+                vec2(page.width() - 2.0 * inset, TABS - 4.0),
             );
             status = Rect::from_min_max(
                 pos2(tabs.left(), page.bottom() - inset - STATUS),
@@ -197,7 +199,7 @@ impl NspApp {
         if t.liquid {
             let mut bars = vec![(z.status, z.status.height() / 2.0, Glass::Strip)];
             if !self.docs.is_empty() {
-                bars.push((z.tabs, z.tabs.height() / 2.0, Glass::Strip));
+                bars.push((z.tabs, step::BAR, Glass::Strip));
             }
             return bars;
         }
@@ -225,7 +227,7 @@ impl NspApp {
             let seen = side.with_min_x(from);
             if t.liquid && seen.width() > 8.0 {
                 let g = if over { Glass::Float } else { Glass::Side };
-                p.add(paint::pane(&p, seen, step::SHEET, t, g));
+                p.add(paint::pane(&p, seen, step::PANEL, t, g));
             }
             if over && !t.liquid {
                 // Its shadow falls on the page, but not on the rail.
@@ -325,7 +327,7 @@ impl NspApp {
             ui.painter().rect_filled(r, 0.0, fill);
             ui.painter().hline(r.x_range(), r.bottom(), line);
         }
-        let edge = if t.liquid { 20.0 } else { 24.0 };
+        let edge = if t.liquid { 18.0 } else { 24.0 };
         let plus = Rect::from_center_size(pos2(r.right() - edge, r.center().y), Vec2::splat(28.0));
         if icon_at(
             ui,
@@ -342,8 +344,8 @@ impl NspApp {
         }
         let strip = if t.liquid {
             Rect::from_min_max(
-                r.min + vec2(5.0, 5.0),
-                pos2(plus.left() - 5.0, r.bottom() - 5.0),
+                r.min + Vec2::splat(4.0),
+                pos2(plus.left() - 4.0, r.bottom() - 4.0),
             )
         } else {
             let end = pos2(plus.left() - 6.0, r.bottom() + 1.0);
@@ -378,7 +380,7 @@ impl NspApp {
                             if on {
                                 marked = Some(b);
                             } else {
-                                paint::round(p, b, b.height() / 2.0, paint::lift(t, 0.5 * hot));
+                                paint::round(p, b, step::CONTROL, paint::lift(t, 0.5 * hot));
                             }
                         } else if on {
                             paint::round_each(p, b, round, paint::fill(t, Glass::Editor));
@@ -458,7 +460,7 @@ impl NspApp {
                         let r = motion::slide(ui.ctx(), id, to, motion::LENS, true);
                         let r = r.translate(vec2(start, 0.0));
                         let p = ui.painter();
-                        p.set(slot, paint::clear(p, r, r.height() / 2.0, t));
+                        p.set(slot, paint::clear(p, r, step::CONTROL, t));
                     }
                 });
             });
@@ -481,7 +483,7 @@ impl NspApp {
     pub fn surface(&self, ui: &Ui, r: Rect, page: Rect, fill: Color32) {
         let round = |x: f32, y: f32| {
             let corner = self.theme.liquid && r.contains(pos2(x, y));
-            if corner { step::SHEET } else { 0.0 }
+            if corner { step::PANEL } else { 0.0 }
         };
         let inner = page.shrink(0.5);
         let corners = [
@@ -583,9 +585,9 @@ impl NspApp {
         let tint = color(t.warning).gamma_multiply(0.14);
         let line = Stroke::new(1.0, color(t.warning).gamma_multiply(0.5));
         if t.liquid {
-            p.add(paint::pane(&p, bar, step::CARD, t, Glass::Float));
-            paint::round(&p, bar, step::CARD, tint);
-            paint::ring(&p, bar, step::CARD, line);
+            p.add(paint::pane(&p, bar, step::BAR, t, Glass::Float));
+            paint::round(&p, bar, step::BAR, tint);
+            paint::ring(&p, bar, step::BAR, line);
         } else {
             // The text scrolls by below, so the colour needs something solid to stand on.
             p.rect_filled(
@@ -722,4 +724,28 @@ fn resize_edges(ui: &Ui, r: Rect) {
                 ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The corners of everything that lies inside something else have the same middle.
+    #[test]
+    fn corners_fit_into_each_other() {
+        for (around, gap, inside) in [
+            (step::WINDOW, MARGIN, step::PANEL),
+            // The capsules in the header.
+            (step::WINDOW, MARGIN, 36.0 / 2.0),
+            (step::PANEL, INSET, step::BAR),
+            (step::PANEL, INSET, STATUS / 2.0),
+            (step::BAR, 4.0, step::CONTROL),
+            (step::CONTROL, 4.0, step::CHIP),
+            (step::PANEL, 8.0, step::CONTROL),
+            (step::CARD, 6.0, step::CONTROL),
+            (step::SHEET, 8.0, step::BAR),
+        ] {
+            assert_eq!(around - gap, inside, "{around} less {gap}");
+        }
+    }
 }

@@ -173,7 +173,7 @@ impl TestRenderer for Painter {
 
 /// The three buttons of a window on a Mac. The system draws them, at the place `header` asks for.
 fn lights(picture: &mut image::RgbaImage, scale: f32, liquid: bool) {
-    let (left, y) = if liquid { (18.0, 27.0) } else { (14.0, 23.0) };
+    let (left, y) = if liquid { (19.0, 26.0) } else { (14.0, 23.0) };
     let r = 7.0 * scale;
     for (i, c) in [[255, 95, 87], [254, 188, 46], [40, 200, 64]]
         .iter()

@@ -295,6 +295,8 @@ pub struct NspApp {
     pub mark: Option<egui::TextureHandle>,
     /// Whether that is the dark one, once the system was told.
     worn: Option<bool>,
+    /// Whether the corners were last made for a window that fills the screen.
+    rounded: Option<bool>,
     pub fonts: Vec<String>,
     font_loaded: String,
     /// Restoring is over, so the session may be written.
@@ -452,6 +454,7 @@ impl NspApp {
             logo: None,
             mark: None,
             worn: None,
+            rounded: None,
             fonts: vec![style::CASCADIA.into(), style::JETBRAINS.into()],
             font_loaded: style::CASCADIA.into(),
             recent: Recent::load(&data_dir),
@@ -1623,6 +1626,7 @@ impl NspApp {
             self.styled = Some((t.id, calm));
             self.theme = t;
             style::apply(&self.ctx, t, calm);
+            paint::turn_lamp(&self.ctx);
         }
         let night = self.config.dark_icon(t.dark);
         if self.worn != Some(night) {
@@ -1630,6 +1634,11 @@ impl NspApp {
             self.logo = self.logo_of(night);
             self.mark = picture(&self.ctx, "mark", desktop::mark(night));
             desktop::wear(frame, night);
+        }
+        let full = self.ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        if self.rounded != Some(full) {
+            self.rounded = Some(full);
+            desktop::round(frame, full);
         }
         let want = (self.shows_desktop(), t.dark);
         if self.sees_desktop && self.blurred != Some(want) {

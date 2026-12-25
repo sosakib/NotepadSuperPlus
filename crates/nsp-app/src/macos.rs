@@ -11,13 +11,19 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{AnyThread as _, MainThreadMarker, sel};
 use objc2_app_kit::{
-    NSApplication, NSApplicationTerminateReply, NSBitmapImageRep, NSColorSpace,
-    NSDeviceRGBColorSpace, NSImage,
+    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSApplication, NSApplicationTerminateReply, NSAutoresizingMaskOptions, NSBitmapImageRep,
+    NSColorSpace, NSDeviceRGBColorSpace, NSImage, NSTitlebarSeparatorStyle, NSToolbar, NSView,
+    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
+    NSWindowOrderingMode, NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSArray, NSBundle, NSSize, NSURL};
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use winit::raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
+use winit::window::Window;
 
 pub enum Ask {
     Open(Vec<PathBuf>),
@@ -145,6 +151,95 @@ pub fn wear(night: bool) {
     };
     // SAFETY: nothing at all is allowed here and brings the bundle's own icon back.
     unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(image.as_deref()) };
+}
+
+/// The view that winit draws into.
+fn content(window: &Window) -> Option<Retained<NSView>> {
+    let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
+        return None;
+    };
+    // SAFETY: the window keeps this view for as long as it lives, and it is borrowed here.
+    unsafe { Retained::retain(handle.ns_view.cast::<NSView>().as_ptr()) }
+}
+
+/// Gives the window the large round corners that belong to windows with a toolbar, which fit
+/// around the panels. The toolbar itself is empty, and presses go through it.
+///
+/// In full screen the system would pin it over the top of the page, so it is taken away there.
+pub fn round(window: &Window, full: bool) {
+    let (Some(main), Some(content)) = (MainThreadMarker::new(), content(window)) else {
+        return;
+    };
+    let Some(window) = content.window() else {
+        return;
+    };
+    if full {
+        window.setToolbar(None);
+    } else {
+        window.setToolbar(Some(&NSToolbar::new(main)));
+        window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+        window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    }
+}
+
+thread_local! {
+    /// The view that blurs the desktop. There is one window, and one thread that may touch it.
+    static FROST: RefCell<Option<Retained<NSVisualEffectView>>> = const { RefCell::new(None) };
+}
+
+/// Lets the blurred desktop show behind the window, or takes it away.
+///
+/// The blur is a view of the system below everything the app draws. The window server could blur
+/// as well, but it rounds its picture less than the window, and a bright line of it would stick
+/// out at the four corners. A view is cut by the window itself.
+pub fn frost(window: &Window, on: bool, dark: bool) {
+    let Some(main) = MainThreadMarker::new() else {
+        return;
+    };
+    FROST.with_borrow_mut(|frost| {
+        if !on {
+            if let Some(view) = frost.take() {
+                view.removeFromSuperview();
+            }
+            return;
+        }
+        if frost.is_none() {
+            let Some(content) = content(window) else {
+                return;
+            };
+            // SAFETY: the view is part of a window, so the one that holds it is alive.
+            let Some(holder) = (unsafe { content.superview() }) else {
+                return;
+            };
+            let view = NSVisualEffectView::initWithFrame(main.alloc(), holder.bounds());
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable
+                    | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            view.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+            // It would turn grey in a window that isn't in front.
+            view.setState(NSVisualEffectState::Active);
+            // The clearest one, so that most of the desktop is left.
+            view.setMaterial(NSVisualEffectMaterial::HUDWindow);
+            holder.addSubview_positioned_relativeTo(
+                &view,
+                NSWindowOrderingMode::Below,
+                Some(&content),
+            );
+            *frost = Some(view);
+        }
+        if let Some(view) = frost {
+            // SAFETY: both names are constants of AppKit.
+            let name = unsafe {
+                if dark {
+                    NSAppearanceNameDarkAqua
+                } else {
+                    NSAppearanceNameAqua
+                }
+            };
+            view.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+        }
+    });
 }
 
 /// Adds the answers. The event loop has to exist, and must not be running yet.

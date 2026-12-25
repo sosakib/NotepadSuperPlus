@@ -24,14 +24,20 @@ pub mod step {
     pub const TITLE: f32 = 17.0;
     pub const DISPLAY: f32 = 32.0;
 
-    /// Corners. What lies inside something round is rounder by the distance to its edge:
-    /// a row (10) in a menu (16) that leaves 6 free.
+    /// Corners, from the inside out. They share one middle, as on Apple's devices: the corner of
+    /// what lies inside is that of what lies around it, less the gap between the two. So the gap
+    /// is as wide in the corner as along the sides. The window (26) leaves 8 around a panel (18),
+    /// which leaves 4 around a bar or the lens (14), which leaves 4 around a tab (10), which
+    /// leaves 4 around a key cap (6). A dialog (22) leaves 8 around a bar, a card or a menu (16)
+    /// leaves 6 around a row (10).
     pub const CHIP: f32 = 6.0;
     pub const CONTROL: f32 = 10.0;
+    pub const BAR: f32 = 14.0;
     pub const CARD: f32 = 16.0;
-    /// The lens on the side menu.
-    pub const LENS: f32 = 19.0;
+    pub const PANEL: f32 = 18.0;
     pub const SHEET: f32 = 22.0;
+    /// What macOS gives a window with a toolbar.
+    pub const WINDOW: f32 = 26.0;
 
     /// Heights: rows in lists and menus, controls, and large targets.
     pub const LINE: f32 = 28.0;

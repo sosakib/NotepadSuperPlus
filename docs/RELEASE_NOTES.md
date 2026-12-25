@@ -18,13 +18,15 @@ your theme.
 
 ![The logo and twelve file icons, light and dark](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/icons.webp)
 
-**Corners without a kink.** They bend gradually, like those of a phone, everywhere in the app. On
-glass you can see it: light runs round them in one go.
+**A light on every border.** Panels, tabs and cards have a rim that shimmers in the shades of your
+theme: silver, mint, coral, blue. It follows your pointer around them, and goes round once when the app
+starts.
 
-**Light that splits.** The rim of the glass breaks light into its colours, a little in *Liquid Glass*
-and all the way in the new theme *Prism*.
+**Corners like Apple's.** They bend gradually, without a kink, and fit into each other from the window
+down to the smallest key cap. On a Mac the thin bright line at the corners of the window is gone.
 
-**Two new themes.** *Lagoon* is deep teal with a mint glow, *Prism* is black glass. That makes thirty.
+**Two new themes.** *Lagoon* is deep teal with a mint glow, *Prism* is black glass with a silver one. That makes
+thirty.
 
 | Lagoon | Prism |
 |---|---|

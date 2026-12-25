@@ -60,6 +60,17 @@ pub fn wear(frame: &eframe::Frame, night: bool) {
     }
 }
 
+/// Gives the window the corners the system has for it. On Windows it rounds them by itself, and
+/// on Linux that is up to the desktop.
+pub fn round(frame: &eframe::Frame, full: bool) {
+    #[cfg(target_os = "macos")]
+    if let Some(window) = frame.winit_window() {
+        crate::macos::round(window, full);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (frame, full);
+}
+
 type Window = std::sync::Arc<winit::window::Window>;
 
 #[cfg(windows)]
@@ -143,9 +154,9 @@ mod system {
         crate::macos::wear(night);
     }
 
-    pub fn blur(w: &Window, on: bool, _: bool) {
+    pub fn blur(w: &Window, on: bool, dark: bool) {
         w.set_transparent(on);
-        w.set_blur(on);
+        crate::macos::frost(w, on, dark);
     }
 }
 

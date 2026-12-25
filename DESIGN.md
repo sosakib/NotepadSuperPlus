@@ -14,8 +14,7 @@ them has a bug.
    can be told apart without colour.
 3. **One leading button in each view.** It is solid ink. All others are clear glass.
 4. **One hue for each theme.** Red, amber and green keep their meaning and are used for nothing
-   else. Only light itself may split into colours, along the rim of the glass, and only where the
-   theme allows it.
+   else. The light on the glass has the hue of the theme too, in every shade from dark to white.
 5. **Nothing moves without a reason.** Movement shows where something came from. It is short,
    and *Reduce motion* turns all of it off.
 
@@ -59,7 +58,7 @@ There are six ways to show it, in *Settings → Side menu*. They are painted by
 | Floating button | A ball that sits in the edge and carries the icon |
 
 **A hand brings light.** Glass gets brighter below the pointer: the side menu, buttons, cards, the
-search field. Paper doesn't.
+search field. The light on every rim turns towards it as well. Paper stays as it is.
 
 **One light for all rows.** In menus and in the command palette the light behind a row slides from
 row to row, so the eye keeps hold of it.
@@ -74,11 +73,28 @@ Only these sizes are used.
 | | |
 |---|---|
 | Text | 11 key caps and counters · 12 notes · 13 everything else · 14 leads · 17 titles · 32 the start page |
-| Corners | 6 chips · 10 rows and small cards · 16 menus and cards · 19 the lens · 22 the page and the panels · half the height for whatever one presses |
+| Corners | 6 key caps · 10 tabs and rows · 14 bars and the lens · 16 menus and cards · 18 the page and the panels · 22 dialogs · 26 the window |
 | Heights | 28 rows · 34 controls · 36 large targets |
 
-**Corners fit into each other.** Something inside a round shape has a smaller corner, by its
-distance to the edge. A row of 10 lies in a menu of 16 with 6 free around it.
+**Corners share one middle**, as on Apple's devices. The corner of what lies inside is that of what
+lies around it, less the gap between the two, so the gap is as wide in the corner as along the sides:
+
+| Around | less the gap | is inside |
+|---|---|---|
+| Window 26 | 8 | panels and the page 18, and the capsules in the header, which are 36 high |
+| Panel 18 | 4 | the tab bar, the status bar and the lens 14 |
+| Bar 14 | 4 | a tab 10 |
+| Tab or row 10 | 4 | a key cap 6 |
+| Panel 18 | 8 | a row 10 |
+| Menu or card 16 | 6 | a row 10 |
+| Dialog 22 | 8 | a page of the settings, a row of the palette 14 |
+
+A test holds the numbers to that. Buttons and fields that stand on their own are capsules, half as
+round as they are high. The close button of a Mac lies on the middle of the window's corner.
+
+**The window** gets its 26 from macOS, which gives them to windows with a toolbar. Ours is empty. The
+blurred desktop is a view of the system inside the window, so it has exactly the same corners. Windows
+11 rounds its windows by 8, and on Linux it is up to the desktop.
 
 **Corners have no kink.** An ordinary round corner glues a quarter of a circle to two straight
 lines. Where they meet, the bend jumps from nothing to its full strength, and light that runs along
@@ -105,15 +121,20 @@ menu. With *Reduce motion* everything is where it belongs at once.
 
 Eight themes are made of real glass: *Liquid Glass*, *Liquid Glass Light*, *Claret*, *Claret Night*,
 *Tide*, *Dusk*, *Lagoon* and *Prism*. The engine in [`crates/nsp-glass`](crates/nsp-glass) takes the picture below a
-pane, blurs it, bends it at the edges like a lens, splits the colours a trace there, and puts a
+pane, blurs it, bends it at the edges like a lens, and puts a
 tint and a lit edge on top.
 
 **Behind the glass** lie four large sheets of paper in the colours of the theme. Glass over a
 smooth gradient looks flat, it needs a few clear edges to melt. Where the system can blur what is
 behind a window, the desktop itself takes their place: Windows 11, macOS and KDE.
 
-**Light splits at the rim**, like in a prism. How far is the `prism` of a theme: *Prism* takes it all
-the way, *Liquid Glass* by half, *Lagoon* shows a trace, and *Claret* keeps its one hue.
+**One lamp lights every rim.** It hangs at the upper left. Where it is nearest, a rim is almost white,
+from there it runs through the hue of the theme into the dark, and the opposite side answers softly. A
+little of the light spills into the glass and around it. The lamp glides after the pointer, so the
+light runs round every panel, tab and card with it. When the app starts or gets another theme, it goes
+round the window once. The hue is the `rim` of a theme: silver in *Prism*, mint in *Lagoon*, coral in
+*Liquid Glass*. The shaders and `paint::rim` share one formula, `lit` in
+[`nsp-glass`](crates/nsp-glass/src/lib.rs).
 
 **Each surface has its own glass**, thin where little text stands on it and frosted where more
 does.
@@ -168,7 +189,7 @@ The buttons and the rule of one hue come from *One hue glass*, a design system b
 project. It was made for dashboards. An editor is looked at for hours,
 so its splash screen, counting numbers, hatched areas and swelling icons were left out.
 
-The corners without a kink, the light that splits at the rim, and the six ways of the side menu
+The corners without a kink and the six ways of the side menu
 follow two short films about design: [one on Apple's corners](https://www.instagram.com/p/DgHo3AxIw75/)
 by metic.studio and [one with six glass menus](https://www.instagram.com/p/Dfal33nCpt0/) by
 me20.studio. Only the ideas are from there. The drawing, the shaders and the movement were written

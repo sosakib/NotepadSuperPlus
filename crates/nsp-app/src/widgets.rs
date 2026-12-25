@@ -234,15 +234,16 @@ pub fn icon_button(ui: &mut Ui, t: &Theme, c: char, label: &str, on: bool, size:
     icon_at(ui, t, rect, id.with(label), c, label, on)
 }
 
-/// Paints a shortcut as key caps, ending at `right`. Returns the width used.
-pub fn keys_at(p: &Painter, t: &Theme, right: f32, y: f32, chord: Chord) -> f32 {
+/// Paints a shortcut as key caps, ending at `right`. Returns the width used. `radius` is that of
+/// the cap, which depends on what it lies in.
+pub fn keys_at(p: &Painter, t: &Theme, right: f32, y: f32, chord: Chord, radius: f32) -> f32 {
     let mut x = right;
     for part in chord.parts(MAC).iter().rev() {
         let g = p.layout_no_wrap(part.clone(), ui_font(step::TINY), color(t.fg_secondary));
         let w = (g.size().x + 12.0).max(22.0);
         let cap = Rect::from_min_size(pos2(x - w, y - 10.0), vec2(w, 20.0));
-        paint::round(p, cap, step::CHIP, paint::lift(t, 0.55));
-        paint::ring(p, cap, step::CHIP, Stroke::new(1.0, paint::edge(t)));
+        paint::round(p, cap, radius, paint::lift(t, 0.55));
+        paint::ring(p, cap, radius, Stroke::new(1.0, paint::edge(t)));
         p.galley(cap.center() - g.size() / 2.0, g, Color32::PLACEHOLDER);
         x -= w + 4.0;
     }
@@ -557,7 +558,7 @@ impl<'a> Row<'a> {
         }
         let mut right = rect.right() - 8.0;
         if let Some(c) = self.chord {
-            right -= keys_at(p, t, right, y, c) + 8.0;
+            right -= keys_at(p, t, right, y, c, step::CHIP) + 8.0;
         }
         if let Some(n) = self.note {
             let g = elided(p, n, step::SMALL, 400.0, color(t.fg_muted), right - x);

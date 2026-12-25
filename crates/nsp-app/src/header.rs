@@ -44,12 +44,12 @@ impl NspApp {
         if !MAC {
             right = self.window_buttons(ui, r, maximized);
             if t.liquid {
-                bars.push(capsule(right, r.right() - 10.0));
+                bars.push(capsule(right, r.right() - 8.0));
                 right -= 8.0;
             }
             right -= 8.0;
         } else {
-            right -= if t.liquid { 14.0 } else { 10.0 };
+            right -= if t.liquid { 8.0 } else { 10.0 };
         }
         // The document can only be shown in another way if it is one that has a preview.
         let modes = self.current().is_some_and(Doc::is_markdown);
@@ -87,22 +87,23 @@ impl NspApp {
             self.run(CommandId::GoToFile);
         }
 
-        let mut left = r.left() + if t.liquid { 16.0 } else { 12.0 };
+        let mut left = r.left() + if t.liquid { 14.0 } else { 12.0 };
         if MAC {
             frame.set_traffic_lights_position(
                 &ctx,
                 r.y_range(),
-                if t.liquid { 18.0 } else { 14.0 },
+                // The first button lies in the middle of the window's round corner.
+                if t.liquid { 19.0 } else { 14.0 },
             );
             let full = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-            left += if full { 0.0 } else { 72.0 };
+            left += if full { 0.0 } else { 78.0 };
         }
         let total: f32 = MODES.iter().map(|m| m.2).sum::<f32>() + 6.0;
         let middle = (r.center().x - total / 2.0).min(right - total - 8.0);
         let most = if modes { middle } else { right } - 14.0;
         let end = self.place(ui, left, most, y);
         if t.liquid {
-            let from = if MAC { r.left() + 10.0 } else { left - 6.0 };
+            let from = r.left() + 8.0;
             bars.push(capsule(from, end + 6.0));
         }
         if modes {
@@ -137,7 +138,7 @@ impl NspApp {
         paint::icon(p, pos2(b.left() + 19.0, y), icons::SEARCH, 16.0, fg);
         let mut end = b.right() - 8.0;
         if let Some(c) = CommandId::GoToFile.info().chord {
-            end -= keys_at(p, t, end, y, c);
+            end -= keys_at(p, t, end, y, c, step::CONTROL);
         }
         let x = b.left() + 34.0;
         line_at(
@@ -223,7 +224,7 @@ impl NspApp {
             (icons::MINUS, "Minimize", ViewportCommand::Minimized(true)),
         ] {
             // The outermost one reaches into the corner of the screen, where it is easy to hit.
-            let extra = if t.liquid && c == icons::X { 10.0 } else { 0.0 };
+            let extra = if t.liquid && c == icons::X { 8.0 } else { 0.0 };
             let w = if t.liquid { 38.0 } else { 44.0 };
             let b = Rect::from_min_max(pos2(right - w - extra, r.top()), pos2(right, r.bottom()));
             right = b.left();

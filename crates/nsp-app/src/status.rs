@@ -19,7 +19,9 @@ impl NspApp {
         ui.interact(r, Id::unique("status bar"), Sense::click_and_drag());
         let p = ui.painter().clone();
         let y = r.center().y;
-        let mut right = r.right() - 10.0;
+        // Without panels around it, the text keeps clear of the window's round corners.
+        let edge = if t.liquid { 12.0 } else { 18.0 };
+        let mut right = r.right() - edge + 2.0;
         let wide = r.width() > 900.0;
         let item = |ui: &Ui, right: &mut f32, name: &str, text: &str, c: Color32, click: bool| {
             let g = p.layout_no_wrap(text.to_owned(), ui_font(step::SMALL), c);
@@ -104,8 +106,8 @@ impl NspApp {
                 let room = right - r.left() - 40.0 - g.size().x;
                 if room > 60.0 {
                     let s = elided(&p, &self.status, step::SMALL, 400.0, fg, room.min(460.0));
-                    let x = r.left() + 12.0 + s.size().x + 18.0;
-                    line_at(&p, r.left() + 12.0, y, s);
+                    let x = r.left() + edge + s.size().x + 18.0;
+                    line_at(&p, r.left() + edge, y, s);
                     line_at(&p, x, y, g);
                     self.speak(ui, r);
                     return;
@@ -115,7 +117,7 @@ impl NspApp {
         let room = right - r.left() - 24.0;
         line_at(
             &p,
-            r.left() + 12.0,
+            r.left() + edge,
             y,
             elided(&p, &self.status, step::SMALL, 400.0, fg, room),
         );
