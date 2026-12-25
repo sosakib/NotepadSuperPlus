@@ -8,11 +8,19 @@ use std::path::{Path, PathBuf};
 
 pub const FILE_NAME: &str = "config.toml";
 
+/// What `icon` can be.
+pub const ICON_LIGHT: &str = "light";
+pub const ICON_DARK: &str = "dark";
+pub const ICON_THEME: &str = "theme";
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
     /// Theme id, or "system" to follow the operating system.
     pub theme: String,
+    /// Which icons the app wears: "light", "dark", or "theme" for the ones that go with the
+    /// theme.
+    pub icon: String,
     /// The id of the way the side menu shows where you are.
     pub menu_style: String,
     /// Whether the side menu has names below its icons.
@@ -37,6 +45,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            icon: ICON_LIGHT.into(),
             menu_style: "lens".into(),
             menu_names: true,
             word_wrap: true,
@@ -80,10 +89,18 @@ impl Config {
         } else {
             0.5
         };
+        if ![ICON_LIGHT, ICON_DARK, ICON_THEME].contains(&self.icon.as_str()) {
+            self.icon = Self::default().icon;
+        }
         if self.font_family.trim().is_empty() {
             self.font_family = Self::default().font_family;
         }
         self
+    }
+
+    /// Whether the dark icons are shown, in a theme that is dark or isn't.
+    pub fn dark_icon(&self, dark_theme: bool) -> bool {
+        self.icon == ICON_DARK || (self.icon == ICON_THEME && dark_theme)
     }
 
     pub fn zoom_factor(&self) -> f32 {
@@ -130,6 +147,17 @@ mod tests {
         assert_eq!(cfg.theme, "github");
         assert!(!cfg.word_wrap && cfg.show_hidden_files && cfg.crash_recovery);
         assert_eq!((cfg.font_size, cfg.split_ratio), (20, 0.6));
+    }
+
+    #[test]
+    fn the_icon_is_chosen_or_follows_the_theme() {
+        let night = |text: &str| [false, true].map(|dark| load_text(text).dark_icon(dark));
+        assert_eq!(night(""), [false, false]);
+        assert_eq!(night("icon = \"dark\"\n"), [true, true]);
+        assert_eq!(night("icon = \"theme\"\n"), [false, true]);
+        // An unknown word costs nothing but itself.
+        let cfg = load_text("icon = \"neon\"\nfontSize = 20\n");
+        assert_eq!((cfg.icon.as_str(), cfg.font_size), (ICON_LIGHT, 20));
     }
 
     #[test]

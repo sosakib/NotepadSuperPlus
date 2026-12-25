@@ -10,6 +10,8 @@ this folder.
 | `one-window.webp` | Strips from the twelve themes that glow, put together | All twelve |
 | `menus.webp` | The six ways of the side menu | Lagoon |
 | `menu.webp` | The settings of the side menu | Lagoon |
+| `icons.webp` | The logo and some file icons, light and dark | |
+| `icons-dark.webp` | The window with the dark icons | Prism |
 | `welcome.webp` | The start page | Claret |
 | `code.webp` | A Python file | Tide |
 | `find.webp` | Find and replace | Lagoon |
@@ -37,7 +39,7 @@ A scene is a list of words, one in each line:
 
 | Word | Does |
 |---|---|
-| `theme ID`, `menu ID` | Picks a theme, or a way of the side menu |
+| `theme ID`, `menu ID`, `icon ID` | Picks a theme, a way of the side menu, or the light or dark icons |
 | `open FILE` | Opens a file of the project |
 | `view source`, `preview`, `split` | Shows the document that way |
 | `size W H`, `scale N` | Changes the window |

@@ -273,6 +273,7 @@ impl Scene {
         match word {
             "theme" => self.h.state_mut().config.theme = rest.into(),
             "menu" => self.h.state_mut().config.menu_style = rest.into(),
+            "icon" => self.h.state_mut().config.icon = rest.into(),
             "open" => self.h.state_mut().open(project.join(rest), None),
             "size" => {
                 self.h.set_size(pair().to_vec2());

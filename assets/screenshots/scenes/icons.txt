@@ -1,0 +1,15 @@
+// The dark icons, in the window and in the settings.
+theme prism
+icon dark
+open weather.py
+open Packing list.txt
+open Itinerary.md
+wait 40
+view split
+wait 60
+say Opened ~/Night train/Itinerary.md
+take icons-dark
+theme lagoon
+key cmd+Comma
+wait 40
+take icon-setting

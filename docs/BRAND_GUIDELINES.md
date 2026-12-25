@@ -17,6 +17,20 @@ glass, on a rounded square that runs from orange over coral and magenta to viole
 in the lower right corner. The notepad says what the app does, the plus is the name, and the
 scribble is there because people write with it.
 
+There are two of it, with the same shapes:
+
+| | Tile | Pad | Ink |
+|---|---|---|---|
+| **Light**, the default | The evening sky, orange to violet | White | Orange to magenta |
+| **Dark** | Smoked glass with a trace of the sky in one corner | Smoked glass, a little lighter | The same colours, and they shine |
+
+A thin line of light runs around the edge of both and reaches into the glass.
+
+**No corner has a kink.** A plain rounded corner joins a straight line to a circle, and light that
+runs along the edge shows the spot. Every shape of the mark and of the file icons comes from
+[`curve.rs`](../tools/icons/src/curve.rs), where the bend grows from zero and fades out again. A
+test measures it.
+
 It is the mark of version 1 with the same idea and new clothes. The old artwork is kept in
 `assets/icon/v1/` and isn't used anywhere.
 
@@ -26,6 +40,9 @@ The mark is drawn by code: [`tools/icons/src/draw.rs`](../tools/icons/src/draw.r
 there and run `cargo run -p nsp-icons`, which writes everything below. **Don't edit the exported
 files**, the next run overwrites them.
 
+The names below are those of the light mark. The dark one has the same files with `-dark` at the end
+of the name.
+
 | File | Use |
 |---|---|
 | `assets/icon/notepad-super-plus.svg` | Print and web |
@@ -34,8 +51,8 @@ files**, the next run overwrites them.
 | `assets/icon/{32,128,256,512,1024}.png` | Everything else |
 | `assets/icon/file-types.png` | A sheet with all file icons, to look at |
 
-At 48 px and below a simpler drawing with fewer and thicker lines takes over. Don't scale a large
-picture down, use the size that is made for it.
+At 48 px and below a simpler drawing with fewer and thicker lines takes over, with every edge on a
+whole pixel. Don't scale a large picture down, use the size that is made for it.
 
 ### 1.3 Clear space and minimum size
 
@@ -49,6 +66,11 @@ Keep a quarter of its width free on every side. The smallest size is 16 px.
 
 ### 1.5 In the app
 
+People choose between the light mark, the dark one and the one that matches the theme, in
+*Settings → Appearance → App icon*. The file icons in the window, the taskbar and the Dock follow while the app
+is open. The icon of the closed app and the file icons in the file manager come from the installer
+and are the light ones.
+
 It appears in the title bar, on the welcome page and in *Settings → About*. Everything else uses
 [Lucide](https://lucide.dev) symbols. A logo on every screen is noise.
 
@@ -57,6 +79,9 @@ It appears in the title bar, on the welcome page and in *Settings → About*. Ev
 Every type has a page with a turned corner in the colours of its family, a small symbol, and a
 white label with its ending: `.md`, `.txt`, `.rs`. The label is what people read first, so it stays
 legible at 24 px. At 16 px only the page and the label remain.
+
+By night the page is smoked glass, and the colours of the family are in the symbol, the word and the
+line of light. At 24 px and below the label itself has the colour and the word on it is dark.
 
 Types that belong together share colours: Markdown wears the colours of the app, text is slate,
 data is amber, and so on. The table is in
@@ -68,13 +93,24 @@ data is amber, and so on. The table is in
 
 ### 2.1 Mark palette
 
+The light mark:
+
 | Role | Hex |
 |---|---|
-| Start, upper left | `#FFB347` |
-| Coral | `#FF6B4A` |
-| Magenta | `#EC3A7D` |
-| Violet | `#A42BB0` |
-| Dusk, a glow in the lower right corner | `#5A1FB0` |
+| Start, upper left | `#FFB54A` |
+| Coral | `#FF6F4B` |
+| Magenta | `#EE3D7C` |
+| Violet | `#9A2BB8` |
+| Dusk, a glow in the lower right corner | `#4A1BB0` |
+
+The dark mark:
+
+| Role | Hex |
+|---|---|
+| Smoke, upper left to lower right | `#343842` `#1D2028` `#12141A` `#0B0C11` |
+| Ember, a glow in the lower right corner | `#FF4F7D` |
+| Ink | `#FFB65C` `#FF5F78` `#D76BFF` |
+| Light on the edge | `#A6F1FF` `#FFFFFF` `#CDB4FF` `#FFB0D8` `#FFE2B0` |
 
 ### 2.2 Interface colour comes from the theme
 

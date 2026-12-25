@@ -7,10 +7,14 @@
 #![expect(unsafe_code, reason = "the Objective-C runtime has no safe interface")]
 
 use objc2::ffi::class_addMethod;
+use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
-use objc2::{MainThreadMarker, sel};
-use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
-use objc2_foundation::{NSArray, NSURL};
+use objc2::{AnyThread as _, MainThreadMarker, sel};
+use objc2_app_kit::{
+    NSApplication, NSApplicationTerminateReply, NSBitmapImageRep, NSColorSpace,
+    NSDeviceRGBColorSpace, NSImage,
+};
+use objc2_foundation::{NSArray, NSBundle, NSSize, NSURL};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -76,6 +80,71 @@ extern "C-unwind" fn should_terminate(
     } else {
         NSApplicationTerminateReply::TerminateNow
     }
+}
+
+/// The logo with the margin that icons have in the Dock.
+///
+/// It is handed over as pixels. Reading a PNG would be shorter, but some versions of macOS
+/// then load whichever libpng they find, and crash: <https://github.com/emilk/egui/issues/7155>
+fn picture(night: bool) -> Option<Retained<NSImage>> {
+    let logo = image::load_from_memory(crate::desktop::logo(night)).ok()?;
+    let logo = logo.into_rgba8();
+    // The tile is 976 of 1024 wide here, and 824 of 1024 there.
+    let side = (logo.width() * 976).div_ceil(824);
+    let edge = (side - logo.width()) / 2;
+    // SAFETY: without planes the picture brings its own memory, in the layout asked for.
+    let rep = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            side as isize,
+            side as isize,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            side as isize * 4,
+            32,
+        )?
+    };
+    let to = rep.bitmapData();
+    if to.is_null() {
+        return None;
+    }
+    // SAFETY: that is the memory from above, `side` rows of `side` times four bytes, and
+    // nobody else knows it yet.
+    let to = unsafe { std::slice::from_raw_parts_mut(to, (side * side * 4) as usize) };
+    to.fill(0);
+    for (x, y, p) in logo.enumerate_pixels() {
+        let at = (((y + edge) * side + x + edge) * 4) as usize;
+        let [r, g, b, a] = p.0;
+        // Colours are stored with their transparency worked in.
+        let faded = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
+        to[at..at + 4].copy_from_slice(&[faded(r), faded(g), faded(b), a]);
+    }
+    let rep = rep.bitmapImageRepByRetaggingWithColorSpace(&NSColorSpace::sRGBColorSpace())?;
+    let size = f64::from(side);
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(size, size));
+    image.addRepresentation(&rep);
+    Some(image)
+}
+
+/// Shows the light or the dark icon in the Dock for as long as the app runs.
+pub fn wear(night: bool) {
+    let Some(main) = MainThreadMarker::new() else {
+        return;
+    };
+    // The bundle has the light one in every size. A program that was started without its
+    // bundle, as after `cargo run`, has none.
+    let bundled = NSBundle::mainBundle().bundleIdentifier().is_some();
+    let image = if night || !bundled {
+        picture(night)
+    } else {
+        None
+    };
+    // SAFETY: nothing at all is allowed here and brings the bundle's own icon back.
+    unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(image.as_deref()) };
 }
 
 /// Adds the answers. The event loop has to exist, and must not be running yet.

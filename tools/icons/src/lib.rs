@@ -3,6 +3,7 @@
 //! One place decides what the icons look like. Small sizes are drawn separately with less
 //! on them, because a scaled down picture of a detailed icon is a smudge.
 
+mod curve;
 pub mod draw;
 mod motifs;
 
@@ -16,6 +17,25 @@ use std::path::Path;
 pub type Res<T> = Result<T, Box<dyn Error>>;
 
 const TABLE: &str = include_str!("../../../crates/nsp-app/assets/filetypes.txt");
+
+/// Every icon exists twice. Which one is shown is up to the people who look at it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Light,
+    Dark,
+}
+
+impl Look {
+    pub const ALL: [Self; 2] = [Self::Light, Self::Dark];
+
+    /// What is added to the name of a file.
+    pub fn suffix(self) -> &'static str {
+        match self {
+            Self::Light => "",
+            Self::Dark => "-dark",
+        }
+    }
+}
 
 pub struct Kind {
     pub family: &'static str,
@@ -108,14 +128,14 @@ pub fn each_type(f: impl Fn(&Kind) -> Res<()> + Sync) -> Res<()> {
 }
 
 /// All file types on one picture, for the README.
-pub fn sheet() -> Res<RgbaImage> {
+pub fn sheet(look: Look) -> Res<RgbaImage> {
     const CELL: u32 = 120;
     let all = kinds();
     let columns = 11;
     let rows = (all.len() as u32).div_ceil(columns);
     let mut out = RgbaImage::new(columns * CELL, rows * CELL);
     for (i, k) in all.iter().enumerate() {
-        let img = render(&draw::file(k, 256), 104)?;
+        let img = render(&draw::file(k, 256, look), 104)?;
         let (x, y) = (i as u32 % columns * CELL, i as u32 / columns * CELL);
         image::imageops::overlay(&mut out, &img, i64::from(x + 8), i64::from(y + 8));
     }

@@ -55,7 +55,8 @@ the current user**, so run them on a spare machine. The workflows run them for e
 
 ```sh
 cargo run -p nsp-icons                      # redraw everything under assets/
-cargo run -p nsp-icons -- one md 256 a.png  # one file type
+cargo run -p nsp-icons -- one md 256 a.png  # one file type, with `dark` at the end for the night
+cargo run -p nsp-icons -- all icons         # every file type, light and dark
 ```
 
 The icons are drawn by code in [`tools/icons`](../tools/icons). To add a file type, add its

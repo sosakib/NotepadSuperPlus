@@ -287,7 +287,14 @@ pub struct NspApp {
     render_due: Option<Instant>,
     render_took: Duration,
     title: String,
+    /// The light and the dark logo, each read when it is first shown.
+    logos: [Option<egui::TextureHandle>; 2],
+    /// The one that is worn.
     pub logo: Option<egui::TextureHandle>,
+    /// The same for the title bar.
+    pub mark: Option<egui::TextureHandle>,
+    /// Whether that is the dark one, once the system was told.
+    worn: Option<bool>,
     pub fonts: Vec<String>,
     font_loaded: String,
     /// Restoring is over, so the session may be written.
@@ -298,9 +305,9 @@ pub struct NspApp {
     phases: String,
 }
 
-/// The picture in the title bar and on the start page.
-fn logo(ctx: &Context) -> Option<egui::TextureHandle> {
-    let img = image::load_from_memory(include_bytes!("../assets/logo.png")).ok()?;
+/// A picture that comes with the app.
+fn picture(ctx: &Context, name: &str, png: &[u8]) -> Option<egui::TextureHandle> {
+    let img = image::load_from_memory(png).ok()?;
     let img = img.into_rgba8();
     let size = [img.width() as usize, img.height() as usize];
     let img = egui::ColorImage::from_rgba_unmultiplied(size, &img);
@@ -308,7 +315,7 @@ fn logo(ctx: &Context) -> Option<egui::TextureHandle> {
         mipmap_mode: Some(egui::TextureFilter::Linear),
         ..egui::TextureOptions::LINEAR
     };
-    Some(ctx.load_texture("logo", img, opts))
+    Some(ctx.load_texture(name, img, opts))
 }
 
 /// The engine for real glass, where there is a graphics card. `NSP_GLASS=on` and `off`
@@ -441,7 +448,10 @@ impl NspApp {
             render_due: None,
             render_took: Duration::ZERO,
             title: String::new(),
-            logo: logo(ctx),
+            logos: [None, None],
+            logo: None,
+            mark: None,
+            worn: None,
             fonts: vec![style::CASCADIA.into(), style::JETBRAINS.into()],
             font_loaded: style::CASCADIA.into(),
             recent: Recent::load(&data_dir),
@@ -1588,6 +1598,16 @@ impl NspApp {
         self.config.reduce_transparency || self.wishes.less_transparency
     }
 
+    pub fn logo_of(&mut self, night: bool) -> Option<egui::TextureHandle> {
+        let ctx = &self.ctx;
+        let slot = &mut self.logos[usize::from(night)];
+        if slot.is_none() {
+            let name = if night { "logo-dark" } else { "logo" };
+            *slot = picture(ctx, name, desktop::logo(night));
+        }
+        slot.clone()
+    }
+
     fn keep_theme(&mut self, frame: &eframe::Frame) {
         // People change these in the settings of the system and then come back.
         if self
@@ -1604,6 +1624,13 @@ impl NspApp {
             self.theme = t;
             style::apply(&self.ctx, t, calm);
         }
+        let night = self.config.dark_icon(t.dark);
+        if self.worn != Some(night) {
+            self.worn = Some(night);
+            self.logo = self.logo_of(night);
+            self.mark = picture(&self.ctx, "mark", desktop::mark(night));
+            desktop::wear(frame, night);
+        }
         let want = (self.shows_desktop(), t.dark);
         if self.sees_desktop && self.blurred != Some(want) {
             // Nothing has to be taken back before it was asked for once.
@@ -1615,10 +1642,15 @@ impl NspApp {
         let mut stage = paint::stage(&self.ctx);
         let (engine, solid) = (&self.engine, self.less_transparency());
         let on = engine.is_some() && !solid;
-        if stage.engine.is_some() != on || stage.desktop != want.0 || stage.solid != solid {
+        if stage.engine.is_some() != on
+            || stage.desktop != want.0
+            || stage.solid != solid
+            || stage.night != night
+        {
             stage.engine = engine.clone().filter(|_| on);
             stage.desktop = want.0;
             stage.solid = solid;
+            stage.night = night;
             paint::set_stage(&self.ctx, stage);
         }
     }

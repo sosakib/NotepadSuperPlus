@@ -31,6 +31,8 @@ pub struct Stage {
     pub desktop: bool,
     /// Someone asked for less transparency.
     pub solid: bool,
+    /// The dark icons are worn.
+    pub night: bool,
 }
 
 pub fn stage(ctx: &egui::Context) -> Stage {

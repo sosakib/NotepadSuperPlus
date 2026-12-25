@@ -1,5 +1,5 @@
-//! What the system offers and asks for: showing the blurred desktop behind the window, and
-//! the wishes for less transparency and less motion.
+//! What the system offers and asks for: showing the blurred desktop behind the window, the
+//! wishes for less transparency and less motion, and the icon it shows for the app.
 //!
 //! The desktop only shines through where the system blurs it. A sharp picture of other
 //! windows behind text would make it hard to read, so everywhere else the window paints a
@@ -33,14 +33,42 @@ pub fn blur(frame: &eframe::Frame, on: bool, dark: bool) {
     }
 }
 
+/// The logo as a picture, by day or by night.
+pub fn logo(night: bool) -> &'static [u8] {
+    if night {
+        include_bytes!("../assets/logo-dark.png")
+    } else {
+        include_bytes!("../assets/logo.png")
+    }
+}
+
+/// The logo for the title bar, a simpler drawing.
+pub fn mark(night: bool) -> &'static [u8] {
+    if night {
+        include_bytes!("../assets/mark-dark.png")
+    } else {
+        include_bytes!("../assets/mark.png")
+    }
+}
+
+/// Changes the icon that the system shows for the running app: in the taskbar, the Dock and
+/// where one switches between windows. What stands for the app while it is closed was put
+/// there by the installer and stays.
+pub fn wear(frame: &eframe::Frame, night: bool) {
+    if let Some(window) = frame.winit_window() {
+        system::wear(window, night);
+    }
+}
+
 type Window = std::sync::Arc<winit::window::Window>;
 
 #[cfg(windows)]
 mod system {
     use super::{Window, Wishes};
     use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
-    use winit::platform::windows::{BackdropType, WindowExtWindows as _};
-    use winit::window::Theme;
+    use winit::dpi::PhysicalSize;
+    use winit::platform::windows::{BackdropType, IconExtWindows as _, WindowExtWindows as _};
+    use winit::window::{Icon, Theme};
 
     /// The first version whose blurred background covers the whole window: 11, 22H2.
     pub fn can_blur() -> bool {
@@ -63,6 +91,23 @@ mod system {
         Wishes {
             less_transparency: clear.is_ok_and(|v| v == 0),
             less_motion: moves.is_ok_and(|v| v.get(4).is_some_and(|b| b & 0x02 == 0)),
+        }
+    }
+
+    /// Both icons are part of the program, `build.rs` puts them there. Each has a drawing for
+    /// every size, so none is scaled.
+    pub fn wear(w: &Window, night: bool) {
+        let number = if night { 2 } else { 1 };
+        let icon = |size: f64| {
+            let size = (size * w.scale_factor()).round() as u32;
+            Icon::from_resource(number, Some(PhysicalSize::new(size, size)))
+                .inspect_err(|e| tracing::warn!("the window keeps its icon: {e}"))
+                .ok()
+        };
+        // The title bar and the taskbar.
+        if let (Some(small), Some(large)) = (icon(16.0), icon(32.0)) {
+            w.set_window_icon(Some(small));
+            w.set_taskbar_icon(Some(large));
         }
     }
 
@@ -92,6 +137,10 @@ mod system {
             less_transparency: w.accessibilityDisplayShouldReduceTransparency(),
             less_motion: w.accessibilityDisplayShouldReduceMotion(),
         }
+    }
+
+    pub fn wear(_: &Window, night: bool) {
+        crate::macos::wear(night);
     }
 
     pub fn blur(w: &Window, on: bool, _: bool) {
@@ -134,6 +183,21 @@ mod system {
             less_transparency: false,
             less_motion: moves.is_ok_and(|o| o.stdout.trim_ascii() == b"false"),
         }
+    }
+
+    /// On X11. Under Wayland the desktop finds the icon by the name of the app, and a window
+    /// has no say in it.
+    pub fn wear(w: &Window, night: bool) {
+        let png: &[u8] = if night {
+            include_bytes!("../assets/icon-dark.png")
+        } else {
+            include_bytes!("../assets/icon.png")
+        };
+        let icon = image::load_from_memory(png).ok().and_then(|img| {
+            let (img, side) = (img.to_rgba8(), img.width());
+            winit::window::Icon::from_rgba(img.into_raw(), side, side).ok()
+        });
+        w.set_window_icon(icon);
     }
 
     pub fn blur(w: &Window, on: bool, _: bool) {

@@ -154,7 +154,7 @@ impl NspApp {
     fn place(&mut self, ui: &Ui, mut x: f32, most: f32, y: f32) -> f32 {
         let t = self.theme;
         let p = ui.painter().clone();
-        if let Some(l) = &self.logo {
+        if let Some(l) = &self.mark {
             let at = Rect::from_center_size(pos2(x + 12.0, y), Vec2::splat(24.0));
             p.image(l.id(), at, full_uv(), Color32::WHITE);
             x += 32.0;

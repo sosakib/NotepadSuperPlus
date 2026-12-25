@@ -105,16 +105,15 @@ fn main() -> ExitCode {
             .ok()
     };
 
-    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"));
     let mut window = egui::ViewportBuilder::default()
         .with_app_id(ID)
         .with_title(NAME)
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([640.0, 480.0])
-        .with_drag_and_drop(true);
-    if let Ok(icon) = icon {
-        window = window.with_icon(icon);
-    }
+        .with_drag_and_drop(true)
+        // An empty one keeps the toolkit from setting its own. Which icon it is depends on the
+        // settings, so the app puts it on: `desktop::wear`.
+        .with_icon(egui::IconData::default());
     window = if cfg!(target_os = "macos") {
         window
             .with_fullsize_content_view(true)

@@ -1,7 +1,7 @@
 //! An application bundle in a disk image.
 
 use crate::{EXE, ID, Job, NAME, VERSION, copy, fill, run, types, write};
-use nsp_icons::{Res, draw, each_type, icns, kinds};
+use nsp_icons::{Look, Res, draw, each_type, icns, kinds};
 use std::fmt::Write as _;
 use std::fs;
 
@@ -53,7 +53,7 @@ pub fn package(job: &Job) -> Res<()> {
     )?;
     each_type(|k| {
         let to = resources.join(format!("{}.icns", k.extension));
-        icns(&to, &SIZES, |s| draw::file(k, s))
+        icns(&to, &SIZES, |s| draw::file(k, s, Look::Light))
     })?;
     let plist = fs::read_to_string(job.root.join("packaging/macos/Info.plist"))?;
     let values = [
