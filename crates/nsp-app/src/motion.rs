@@ -43,6 +43,13 @@ pub const LENS: Spring = Spring {
     pull: 420.0,
     calm: 0.78,
 };
+/// The lamp that lights the rims, on its way to the pointer.
+pub const LAMP: Spring = Spring {
+    pull: 70.0,
+    calm: 1.0,
+};
+/// How long the lamp takes to go round the window once.
+pub const TURN: f32 = 2.2;
 /// The light behind the row one points at.
 pub const ROW: Spring = Spring {
     pull: 1400.0,

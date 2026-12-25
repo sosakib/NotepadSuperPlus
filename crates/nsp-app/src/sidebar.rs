@@ -281,7 +281,7 @@ impl NspApp {
             Panel::Search => "Search",
         };
         caption(ui.painter(), t, r.left() + 14.0, r.top() + 22.0, name);
-        let body = Rect::from_min_max(pos2(r.left() + 6.0, r.top() + 42.0), r.max - vec2(6.0, 0.0));
+        let body = Rect::from_min_max(pos2(r.left() + 8.0, r.top() + 42.0), r.max - vec2(8.0, 0.0));
         let mut inner = ui.new_child(UiBuilder::new().id_salt(name).max_rect(body));
         inner.spacing_mut().item_spacing = vec2(6.0, 1.0);
         match self.side.panel {

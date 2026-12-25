@@ -608,6 +608,35 @@ fn settings_change_and_are_kept() {
 }
 
 #[test]
+fn the_icon_is_light_dark_or_goes_with_the_theme() {
+    let (_t, dir) = home();
+    let mut a = App::with_file(&dir, "note.md", "text\n");
+    let worn = |a: &App| {
+        let s = a.h.state();
+        let logo = s.logo.as_ref().unwrap().name();
+        let night = crate::paint::stage(&a.h.ctx).night;
+        assert_eq!(logo == "logo-dark", night, "the logo and the files differ");
+        night
+    };
+    a.h.state_mut().config.theme = "apple-dark".into();
+    a.steps(2);
+    assert!(!worn(&a), "nothing changes by itself");
+    a.cmd(Key::Comma);
+    a.click_role(Role::RadioButton, "Dark icon");
+    assert!(worn(&a));
+    a.click_role(Role::RadioButton, "Icon that matches the theme");
+    assert!(worn(&a));
+    a.h.state_mut().config.theme = "apple-light".into();
+    a.steps(2);
+    assert!(!worn(&a));
+    a.click_role(Role::RadioButton, "Dark icon");
+    a.key(Modifiers::NONE, Key::Escape);
+    a.quit();
+    let b = App::start(&dir, vec![], false);
+    assert!(worn(&b), "the choice is kept");
+}
+
+#[test]
 fn copying_and_cutting_reach_the_clipboard() {
     let (_t, dir) = home();
     let mut a = App::with_file(&dir, "note.txt", "alpha\nbeta\n");

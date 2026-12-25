@@ -45,16 +45,32 @@ fn tag(name: &str) -> String {
     }
 }
 
-/// Paints a page with a turned corner and a white label, like the small sizes of the
-/// icon files.
+/// Smoked glass, for the pages of the dark icons.
+const SMOKE: [Color32; 2] = [
+    Color32::from_rgb(0x34, 0x38, 0x43),
+    Color32::from_rgb(0x14, 0x16, 0x1c),
+];
+
+/// Paints a page with a turned corner and a label, like the small sizes of the icon files.
+/// The light ones have a coloured page and a white label, the dark ones the other way round.
 pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
     let ext = tag(name);
+    let night = paint::stage(p.ctx()).night;
     let [a, b] = KINDS.get(ext.as_str()).copied().unwrap_or([
         Color32::from_rgb(0x9a, 0xa4, 0xb8),
         Color32::from_rgb(0x6b, 0x75, 0x8a),
     ]);
     let u = height / 24.0;
     let r = Rect::from_center_size(center, vec2(18.0, 24.0) * u);
+    let lit = bright(a);
+    let page = if night {
+        [
+            SMOKE[0].lerp_to_gamma(a, 0.16),
+            SMOKE[1].lerp_to_gamma(b, 0.10),
+        ]
+    } else {
+        [a, b]
+    };
     // Everything but the corner, which is left out and drawn as a lighter fold.
     let fold = 6.0 * u;
     let whole = p.clip_rect();
@@ -64,7 +80,7 @@ pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
             .with_max_x(r.right() - fold)
             .intersect(whole),
     );
-    paint::gradient(&left, r, 3.5 * u, [a, b], vec2(0.6, 1.0));
+    paint::gradient(&left, r, 3.5 * u, page, vec2(0.6, 1.0));
     let right = Rect::from_min_max(
         pos2(r.right() - fold, r.top() + fold),
         r.max + vec2(1.0, 1.0),
@@ -73,15 +89,32 @@ pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
         &p.with_clip_rect(right.intersect(whole)),
         r,
         3.5 * u,
-        [a, b],
+        page,
         vec2(0.6, 1.0),
     );
+    if night {
+        // A line of light, or the page is lost on a dark panel.
+        let corners = [
+            r.left_top(),
+            pos2(r.right() - fold, r.top()),
+            pos2(r.right(), r.top() + fold),
+            r.right_bottom(),
+            r.left_bottom(),
+        ];
+        let line = 1.0 / p.pixels_per_point();
+        let edge = paint::rounded_polygon(&corners, 2.4 * u);
+        let edge = edge.into_iter().map(|(at, out)| at - out * line / 2.0);
+        p.add(Shape::closed_line(
+            edge.collect(),
+            Stroke::new(line, lit.gamma_multiply(0.75)),
+        ));
+    }
     let mut turn = Mesh::default();
-    let light = a.lerp_to_gamma(Color32::WHITE, 0.72);
+    let light = a.lerp_to_gamma(Color32::WHITE, if night { 0.35 } else { 0.72 });
     turn.colored_vertex(pos2(r.right() - fold, r.top()), light);
     turn.colored_vertex(
         pos2(r.right(), r.top() + fold),
-        a.lerp_to_gamma(Color32::WHITE, 0.45),
+        a.lerp_to_gamma(Color32::WHITE, if night { 0.1 } else { 0.45 }),
     );
     turn.colored_vertex(pos2(r.right() - fold, r.top() + fold), light);
     turn.add_triangle(0, 1, 2);
@@ -94,8 +127,12 @@ pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
         e => e.chars().take(5).collect(),
     };
     let label = Rect::from_center_size(pos2(center.x, r.top() + 15.0 * u), vec2(24.0, 12.0) * u);
-    p.rect_filled(label, 3.0 * u, Color32::WHITE);
-    let ink = readable(b);
+    let (fill, ink) = if night {
+        (lit, NIGHT_INK)
+    } else {
+        (Color32::WHITE, readable(b))
+    };
+    p.rect_filled(label, 3.0 * u, fill);
     let size = 11.5 * u;
     let mut g = p.layout_job(style::rich(text.as_str(), size, 800.0, ink));
     let room = label.width() - 3.6 * u;
@@ -111,10 +148,24 @@ pub fn paint(p: &Painter, center: Pos2, height: f32, name: &str) {
     p.galley(at, g, ink);
 }
 
+/// Words on the bright labels of the dark icons.
+const NIGHT_INK: Color32 = Color32::from_rgb(0x0d, 0x0e, 0x13);
+
+fn as_rgb(c: Color32) -> Rgb {
+    Rgb(c.r(), c.g(), c.b())
+}
+
+/// The colour, lightened until it can be read on smoked glass.
+fn bright(c: Color32) -> Color32 {
+    (0_u8..20)
+        .map(|i| c.lerp_to_gamma(Color32::WHITE, f32::from(i) / 20.0))
+        .find(|c| as_rgb(*c).contrast(as_rgb(SMOKE[0])) >= 6.0)
+        .unwrap_or(Color32::WHITE)
+}
+
 /// The colour, darkened until it can be read on white.
 fn readable(c: Color32) -> Color32 {
     let dark = Color32::from_rgb(0x12, 0x08, 0x18);
-    let as_rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
     (0_u8..20)
         .map(|i| c.lerp_to_gamma(dark, f32::from(i) / 20.0))
         .find(|c| as_rgb(*c).contrast(Rgb(255, 255, 255)) >= 5.0)
@@ -169,6 +220,15 @@ mod tests {
         }
         for line in TABLE.lines().filter(|l| !l.starts_with('#')) {
             assert_eq!(line.split('|').count(), 4, "{line}");
+        }
+    }
+
+    #[test]
+    fn labels_can_be_read_by_day_and_by_night() {
+        for (e, [a, b]) in KINDS.iter() {
+            let day = as_rgb(readable(*b)).contrast(Rgb(255, 255, 255));
+            let night = as_rgb(NIGHT_INK).contrast(as_rgb(bright(*a)));
+            assert!(day >= 4.5 && night >= 4.5, "{e}: {day} {night}");
         }
     }
 

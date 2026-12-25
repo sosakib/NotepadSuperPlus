@@ -11,23 +11,31 @@ and hand-curated before each release (see [docs/14_Git_Workflow.md](docs/14_Git_
 
 ## [2.1.0] — 2026-12-26
 
-The interface got a new finish: corners without a kink, light that splits at the rim of the glass,
-and a side menu that follows your hand.
+A new finish: corners without a kink that fit into each other, a light that runs round every panel in
+the colour of the theme, a side menu that follows your hand, and a new logo with a dark twin.
 
 ### Added
 - **Six ways for the side menu to show where you are**: Liquid lens, Neon lens, Bounce, Neon wave,
   Spotlight and Floating button. Choose in *Settings → Side menu*, where each can be tried.
 - **Names below the icons** of the side menu. They can be switched off, and a small window leaves
   them out.
-- **Two themes of liquid glass**: Lagoon, deep teal with a mint glow, and Prism, black glass that
-  splits white light into its colours. That makes thirty themes.
-- Glass gets brighter below the pointer.
+- **A dark icon.** The logo and the icons of all file types now exist in a light and a dark version.
+  *Settings → Appearance → App icon* chooses the light ones, the dark ones, or those that match the
+  theme. The choice shows in the window, on its files, and in the Dock or the taskbar while the app
+  is open. The light ones stay the default.
+- **Two themes of liquid glass**: Lagoon, deep teal with a mint glow, and Prism, black glass with a
+  silver one. That makes thirty themes.
+- **A light on every border**, in the shades of the theme. It glides after the pointer, so it runs
+  round the panels, tabs and cards, and goes round once when the app starts or gets another theme.
 
 ### Changed
 - **Every corner bends gradually**, as on Apple's devices, instead of a circle glued to straight
   lines. This goes for the glass, buttons, menus, dialogs, cards, tables and fields, on every system.
-- **Light splits into colours along the rim** of the glass in Liquid Glass, Liquid Glass Light, Tide,
-  Dusk, Lagoon and Prism.
+- **The logo and the file icons were redrawn** as glass with a lit edge and the same gradual corners.
+  The rings no longer cut into the corners of the pad, and the sizes up to 48 pixels are drawn on the
+  pixel grid. The title bar shows the simple drawing, which is clear at that size.
+- **Corners share one middle**, from the window over panels, bars and tabs to key caps, in the
+  proportions Apple uses. On a Mac the window has the larger corners of the newest system.
 - **The marker slides**: on the tabs, on the switch between source, preview and split, in the
   settings, and behind the rows of menus and of the command palette. It moves on a spring and can turn
   around on its way.
@@ -35,6 +43,10 @@ and a side menu that follows your hand.
 - *Match the system* now means Liquid Glass and Liquid Glass Light. It used to be Miami Sunset and
   Daybreak, which are still there. A theme you picked yourself stays.
 - The app can take the pictures for its documentation by itself.
+
+### Fixed
+- On a Mac a thin bright line showed at the four corners of the window.
+- The icon in the Dock was larger than the others and a little blurred while the app was running.
 
 ## [2.0.0] — 2026-12-24
 

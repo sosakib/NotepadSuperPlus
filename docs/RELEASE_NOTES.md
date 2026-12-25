@@ -1,6 +1,6 @@
 # Notepad Super Plus 2.1.0
 
-**A new finish for the whole interface, on Windows, macOS and Linux.** MIT licensed.
+**A new finish and a new logo, on Windows, macOS and Linux.** MIT licensed.
 
 ![The app as dark glass over warm, flowing colours](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/desktop.webp)
 
@@ -12,13 +12,21 @@ ball that bounces, a wave of light or a spotlight, pick one of six in *Settings 
 
 ![The side menu in its six ways](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/menus.webp)
 
-**Corners without a kink.** They bend gradually, like those of a phone, everywhere in the app. On
-glass you can see it: light runs round them in one go.
+**A new logo, and a dark one.** The logo and all file icons were redrawn as glass, once for the day
+and once for the night. Choose in *Settings → Appearance → App icon*: light, dark, or whatever matches
+your theme.
 
-**Light that splits.** The rim of the glass breaks light into its colours, a little in *Liquid Glass*
-and all the way in the new theme *Prism*.
+![The logo and twelve file icons, light and dark](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/icons.webp)
 
-**Two new themes.** *Lagoon* is deep teal with a mint glow, *Prism* is black glass. That makes thirty.
+**A light on every border.** Panels, tabs and cards have a rim that shimmers in the shades of your
+theme: silver, mint, coral, blue. It follows your pointer around them, and goes round once when the app
+starts.
+
+**Corners like Apple's.** They bend gradually, without a kink, and fit into each other from the window
+down to the smallest key cap. On a Mac the thin bright line at the corners of the window is gone.
+
+**Two new themes.** *Lagoon* is deep teal with a mint glow, *Prism* is black glass with a silver one. That makes
+thirty.
 
 | Lagoon | Prism |
 |---|---|
@@ -39,6 +47,7 @@ the old look back, pick *Miami Sunset* or *Daybreak* with the *Theme* button at 
 | | |
 |---|---|
 | **The packages aren't signed** | Windows and macOS warn at the first start. [What to do](https://github.com/sosakib/NotepadSuperPlus/blob/main/docs/INSTALL.md#the-warning-at-the-first-start) |
+| **Where the dark icon shows** | In the window, on its files, and in the Dock or the taskbar while the app is open. The icons in your file manager are the light ones. Under Wayland the taskbar keeps the light one too |
 | **Glass needs a graphics card** | Without one the same look is painted, without blur |
 | **No math, no Mermaid, no PDF export** | They aren't written yet |
 | **Right to left text** | The editor shows it letter by letter. The preview shows it correctly |

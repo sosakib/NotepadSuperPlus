@@ -17,6 +17,7 @@ use eframe::egui::{
     WidgetInfo, pos2, vec2,
 };
 use nsp_core::commands::{COMMANDS, CommandId};
+use nsp_core::config::{ICON_DARK, ICON_LIGHT, ICON_THEME};
 use nsp_core::fsops;
 use nsp_core::text_codec::TextEncoding;
 use nsp_core::theme::{SYSTEM, THEMES, Theme};
@@ -93,7 +94,7 @@ impl NspApp {
             let nav = Rect::from_min_size(r.min, vec2(170.0, r.height()));
             ui.painter()
                 .vline(nav.right(), nav.y_range(), Stroke::new(1.0, paint::edge(t)));
-            let mut y = nav.top() + 12.0;
+            let mut y = nav.top() + 8.0;
             let slot = ui.painter().add(egui::Shape::Noop);
             for (id, c, name) in [
                 (SettingsTab::Appearance, icons::PALETTE, "Appearance"),
@@ -107,7 +108,7 @@ impl NspApp {
                 (SettingsTab::Shortcuts, icons::KEYBOARD, "Shortcuts"),
                 (SettingsTab::About, icons::INFO, "About"),
             ] {
-                let b = Rect::from_min_size(pos2(nav.left() + 10.0, y), vec2(150.0, 36.0));
+                let b = Rect::from_min_size(pos2(nav.left() + 8.0, y), vec2(154.0, 36.0));
                 y += 40.0;
                 let on = *tab == id;
                 let resp = ui.interact(b, Id::unique(("settings", name)), Sense::click());
@@ -118,14 +119,14 @@ impl NspApp {
                     let at =
                         motion::slide(ctx, Id::unique("settings lens"), to, motion::LENS, true);
                     let at = at.translate(nav.min.to_vec2());
-                    p.set(slot, paint::clear(p, at, step::CONTROL + 2.0, t));
+                    p.set(slot, paint::clear(p, at, step::BAR, t));
                     color(t.fg_primary)
                 } else if on {
-                    paint::accent(p, b, step::CONTROL + 2.0, t, 0.0);
+                    paint::accent(p, b, step::BAR, t, 0.0);
                     color(t.gradient_fg)
                 } else {
                     if resp.hovered() {
-                        paint::round(p, b, step::CONTROL + 2.0, paint::lift(t, 0.5));
+                        paint::round(p, b, step::BAR, paint::lift(t, 0.5));
                     }
                     color(t.fg_secondary)
                 };
@@ -144,7 +145,7 @@ impl NspApp {
                         110.0,
                     ),
                 );
-                focus_ring(ui, &resp, b, step::CONTROL + 2.0, t);
+                focus_ring(ui, &resp, b, step::BAR, t);
                 if resp.clicked() {
                     *tab = id;
                 }
@@ -203,6 +204,30 @@ impl NspApp {
         .clicked()
     }
 
+    /// The light icons, the dark ones, or those that go with the theme.
+    fn icon_setting(&mut self, ui: &mut Ui) {
+        let t = self.theme;
+        let hint = if cfg!(target_os = "macos") {
+            "In this window, on its files, and in the Dock while it is open."
+        } else {
+            "In this window, on its files, and in the taskbar while it is open."
+        };
+        let logos = [self.logo_of(false), self.logo_of(true)];
+        setting(ui, t, "App icon", hint, |ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            // From right to left.
+            for (id, name) in [
+                (ICON_THEME, "Icon that matches the theme"),
+                (ICON_DARK, "Dark icon"),
+                (ICON_LIGHT, "Light icon"),
+            ] {
+                if icon_tile(ui, t, id, name, &logos, self.config.icon == id) {
+                    self.config.icon = id.into();
+                }
+            }
+        });
+    }
+
     fn appearance(&mut self, ui: &mut Ui) {
         let t = self.theme;
         heading(
@@ -225,6 +250,7 @@ impl NspApp {
         if on != system {
             self.config.theme = if on { SYSTEM.into() } else { t.id.into() };
         }
+        self.icon_setting(ui);
         for (name, belongs) in THEME_GROUPS {
             ui.add_space(14.0);
             let (_, r) = ui.allocate_space(vec2(ui.available_width(), 22.0));
@@ -841,8 +867,51 @@ fn shortcuts(ui: &mut Ui, t: &Theme) {
                 r.width() - 140.0,
             ),
         );
-        keys_at(p, t, r.right(), r.center().y, chord);
+        keys_at(p, t, r.right(), r.center().y, chord, step::CHIP);
     }
+}
+
+/// One of the icons to choose from, or half of each for the choice that changes.
+fn icon_tile(
+    ui: &mut Ui,
+    t: &Theme,
+    id: &str,
+    name: &str,
+    logos: &[Option<egui::TextureHandle>; 2],
+    on: bool,
+) -> bool {
+    const ROUND: f32 = 13.0;
+    let (r, resp) = ui.allocate_exact_size(Vec2::splat(46.0), Sense::click());
+    resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
+    let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
+    let p = ui.painter();
+    paint::round(p, r, ROUND, paint::lift(t, 0.5 * hot));
+    paint::glow(p, r, ROUND, t, 0.7 * hot);
+    if on {
+        let line = Stroke::new(2.0, color(t.accent));
+        paint::ring(p, r, ROUND, line);
+    }
+    for (night, logo) in [false, true].into_iter().zip(logos) {
+        let (from, to) = match (id, night) {
+            (ICON_THEME, false) => (0.0, 0.5),
+            (ICON_THEME, true) => (0.5, 1.0),
+            (ICON_DARK, false) | (ICON_LIGHT, true) => continue,
+            _ => (0.0, 1.0),
+        };
+        let part = |r: Rect| {
+            Rect::from_x_y_ranges(
+                egui::lerp(r.x_range(), from)..=egui::lerp(r.x_range(), to),
+                r.y_range(),
+            )
+        };
+        if let Some(l) = logo {
+            p.image(l.id(), part(r.shrink(5.0)), part(full_uv()), Color32::WHITE);
+        }
+    }
+    focus_ring(ui, &resp, r, ROUND, t);
+    resp.on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(name)
+        .clicked()
 }
 
 /// A small picture of the window in another theme.

@@ -82,6 +82,8 @@ pub struct Track {
     pub cell: Vec2,
     /// How far the icon is from the middle of its place, because its name stands below it.
     pub icon: Vec2,
+    /// The corner of the lens.
+    pub lens: f32,
 }
 
 impl Track {
@@ -198,7 +200,7 @@ impl MenuStyle {
                 let across = track.cell.y * (1.0 - 0.32 * pull) * grown;
                 let r = Rect::from_center_size(track.at(m.at, 0.0), track.size(along, across));
                 let neon = f32::from(u8::from(self == Self::Neon));
-                paint::lens(p, r, step::LENS * u, t, k, neon);
+                paint::lens(p, r, track.lens, t, k, neon);
             }
             Self::Bounce => {
                 let s = 33.0 * u * (0.6 + 0.4 * k);
@@ -424,24 +426,18 @@ impl NspApp {
         let t = self.theme;
         let named = r.width() > SLIM;
         let cell = if named {
-            vec2(52.0, 50.0)
+            vec2(56.0, 50.0)
         } else {
-            Vec2::splat(36.0)
+            Vec2::splat(40.0)
         };
-        let gap = if named { 3.0 } else { 6.0 };
+        let gap = 3.0;
         let track = Track {
             bar: r,
             upright: true,
-            // The lens leaves 6 free, so the two corners run side by side.
-            radius: if !t.liquid {
-                0.0
-            } else if named {
-                step::LENS + 6.0
-            } else {
-                r.width() / 2.0
-            },
+            radius: if t.liquid { step::PANEL } else { 0.0 },
             cell: vec2(cell.y, cell.x),
             icon: vec2(0.0, if named { -9.0 } else { 0.0 }),
+            lens: step::BAR,
         };
         let edge = if t.liquid {
             (r.width() - cell.x) / 2.0
@@ -567,7 +563,7 @@ impl NspApp {
             let g = elided(p, x.short, step::TINY, weight, c, b.width());
             line_at(p, b.center().x - g.size().x / 2.0, b.center().y + 14.0, g);
         }
-        focus_ring(ui, &resp, b.shrink(1.0), 17.0, t);
+        focus_ring(ui, &resp, b.shrink(2.0), step::BAR - 2.0, t);
         resp.on_hover_cursor(CursorIcon::PointingHand)
     }
 }
@@ -591,6 +587,7 @@ pub fn style_card(ui: &mut Ui, t: &Theme, s: MenuStyle, on: bool, width: f32) ->
         radius: bar.height() / 2.0,
         cell: vec2(bar.width() / 4.0 - 3.0, bar.height() - 6.0),
         icon: Vec2::ZERO,
+        lens: step::CONTROL,
     };
     paint::round(
         p,

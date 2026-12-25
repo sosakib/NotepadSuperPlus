@@ -3,11 +3,13 @@ open weather.py
 open Itinerary.md
 wait 40
 view split
-wait 60
+wait 160
 say Opened ~/Night train/Itinerary.md
 theme liquid-glass
+wait 150
 wait 30
 take desktop
 theme liquid-glass-light
+wait 150
 wait 30
 take desktop-light

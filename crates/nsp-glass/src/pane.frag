@@ -1,7 +1,7 @@
 // A pane of glass. pane.wgsl holds the same for Direct3D and Metal: change both.
 uniform sampler2D u_sharp;
 uniform sampler2D u_soft;
-uniform vec4 u[9];
+uniform vec4 u[11];
 out vec4 color;
 
 #define RECT u[0]
@@ -18,13 +18,15 @@ out vec4 color;
 #define REACH u[5].y
 #define DROP u[5].z
 #define UNIT u[5].w
-#define POINTER u[6].xyz
+#define LAMP u[6].xy
+#define GLOW u[6].z
 #define HEIGHT u[6].w
 #define TEXEL u[7].xy
 #define ONLY_SHADOW u[7].z
 #define CORNER u[8].xy
 #define POWER u[8].z
-#define PRISM u[8].w
+#define RIM u[9].rgb
+#define HOT u[10].rgb
 
 // OpenGL counts rows from the bottom.
 vec2 uv(vec2 p) { return vec2(p.x, HEIGHT - p.y) * TEXEL; }
@@ -61,10 +63,17 @@ vec4 lighten(vec4 c, vec3 light, float k) {
     return mix(c, vec4(light, 1.0), clamp(k, 0.0, 1.0));
 }
 
-// White light on its way through a prism. The colours come round twice on the way round the pane.
-vec3 spectrum(vec2 p, vec2 h) {
-    float turn = atan(p.y / h.y, p.x / h.x);
-    return 0.70 + 0.30 * cos(turn * 2.0 + vec3(3.5, 1.4, 5.6));
+// How strongly the lamp lights a point of the pane, and how strongly the opposite side answers.
+// lib.rs has the same as `lit`.
+vec2 lit(vec2 p, vec2 h) {
+    vec2 near = clamp(LAMP - RECT.xy - h, -h, h);
+    float reach = 0.7 * (h.x + h.y);
+    return exp(-vec2(dot(p - near, p - near), dot(p + near, p + near)) / (reach * reach));
+}
+
+// What spills over the rim: how much light there is this far away from it.
+float spill(float d, vec2 l) {
+    return GLOW * exp(-d / (6.0 * UNIT)) * (0.04 + 0.34 * l.x * l.x + 0.12 * l.y * l.y);
 }
 
 float noise(vec2 p) {
@@ -82,8 +91,11 @@ void main() {
     // so that no shadow falls on a neighbour.
     float fade = 1.0 - smoothstep(-0.5, 1.0, outside(p - vec2(0.0, DROP), h) / REACH);
     float dark = SHADOW * fade * fade;
+    vec2 l = lit(p, h);
     if (ONLY_SHADOW > 0.5) {
-        color = vec4(0.0, 0.0, 0.0, dark * OPACITY);
+        // Light lies over the shadow.
+        float light = spill(max(d, 0.0), l) * 0.7;
+        color = vec4(RIM * light, light + dark * (1.0 - light)) * OPACITY;
         return;
     }
     vec4 below = mix(here, vec4(0.0, 0.0, 0.0, 1.0), dark);
@@ -106,16 +118,13 @@ void main() {
     c.rgb = clamp(mix(vec3(grey), c.rgb, SATURATION), 0.0, 1.0);
     c = mix(c, vec4(TINT.rgb, 1.0), TINT.a);
 
-    // Light comes from above, slightly from the left. The far rim answers it.
-    float facing = dot(n, normalize(vec2(-0.42, -0.9)));
-    float lit = 0.62 * pow(max(facing, 0.0), 2.0) + 0.26 * pow(max(-facing, 0.0), 3.0);
-    float near = POINTER.z * exp(-dot(at - POINTER.xy, at - POINTER.xy) / pow(70.0 * UNIT, 2.0));
-    float line = clamp(1.0 - abs(depth - 0.5 * UNIT) / (0.75 * UNIT), 0.0, 1.0);
-    vec3 light = mix(vec3(1.0), spectrum(p, h), PRISM);
+    // As much of each pixel as the line covers, so that it is even on a curve as well.
+    float line = clamp(max(0.75 * UNIT, 1.0) + d + 0.5, 0.0, 1.0);
+    vec3 rim = mix(RIM, HOT, l.x * l.x);
     c = lighten(c, vec3(1.0), SHINE * 0.05 * (0.5 - 0.5 * p.y / h.y));
-    c = lighten(c, light, SHINE * slope * slope * (0.05 + 0.20 * lit + 0.10 * near + 0.22 * PRISM));
+    c = lighten(c, RIM, SHINE * spill(depth, l));
     c = mix(c, vec4(EDGE.rgb, 1.0), EDGE.a * line);
-    c = lighten(c, light, SHINE * line * (lit + 0.45 * near + 0.62 * PRISM));
+    c = lighten(c, rim, SHINE * line * (0.10 + 0.85 * l.x * l.x + 0.42 * l.y * l.y));
     c.rgb += noise(gl_FragCoord.xy) / 255.0;
 
     color = mix(here, mix(below, c, cover), OPACITY);

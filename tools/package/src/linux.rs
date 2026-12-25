@@ -1,7 +1,7 @@
 //! A Debian package, an AppImage and a plain archive.
 
 use crate::{EXE, ID, Job, NAME, SUMMARY, VERSION, copy, fill, run, types, write};
-use nsp_icons::{Res, draw, each_type, kinds, render};
+use nsp_icons::{Look, Res, draw, each_type, kinds, render};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
@@ -100,14 +100,14 @@ fn tree(job: &Job, prefix: &Path) -> Res<()> {
     for size in SIZES.into_iter().chain([512]) {
         let dir = icons.join(format!("{size}x{size}/apps"));
         fs::create_dir_all(&dir)?;
-        render(&draw::app(size, false), size)?.save(dir.join(format!("{ID}.png")))?;
+        render(&draw::app(size, false, Look::Light), size)?.save(dir.join(format!("{ID}.png")))?;
     }
     let shown: Vec<_> = mimes.values().map(|e| e[0]).collect();
     each_type(|k| {
         if shown.contains(&k.extension) {
             for size in SIZES {
                 let to = format!("{size}x{size}/mimetypes/nsp-{}.png", k.extension);
-                render(&draw::file(k, size), size)?.save(icons.join(to))?;
+                render(&draw::file(k, size, Look::Light), size)?.save(icons.join(to))?;
             }
         }
         Ok(())

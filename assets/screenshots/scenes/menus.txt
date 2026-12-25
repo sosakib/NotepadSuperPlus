@@ -1,11 +1,12 @@
 // The six ways the side menu shows where you are.
 theme lagoon
+wait 150
 open weather.py
 open Packing list.txt
 open Itinerary.md
 wait 40
 view split
-wait 60
+wait 160
 say Opened ~/Night train/Itinerary.md
 menu lens
 wait 40

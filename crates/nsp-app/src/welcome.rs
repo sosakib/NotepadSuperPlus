@@ -98,7 +98,7 @@ impl NspApp {
             "Recent files",
         );
         let mut ui = ui.new_child(
-            UiBuilder::new().max_rect(r.shrink2(vec2(8.0, 0.0)).with_min_y(r.top() + 38.0)),
+            UiBuilder::new().max_rect(r.shrink2(vec2(6.0, 0.0)).with_min_y(r.top() + 38.0)),
         );
         ui.spacing_mut().item_spacing.y = 1.0;
         if self.recent.files.is_empty() {
@@ -167,7 +167,7 @@ impl NspApp {
             );
             line_at(p, r.left() + 18.0, y, g);
             if let Some(c) = info.chord {
-                keys_at(p, t, r.right() - 16.0, y, c);
+                keys_at(p, t, r.right() - 16.0, y, c, step::CHIP);
             }
             y += 32.0;
         }

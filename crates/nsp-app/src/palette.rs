@@ -194,7 +194,7 @@ impl NspApp {
                             run = Some(hit.clone());
                         }
                     }
-                    glide.finish(ui, t, chosen, step::CONTROL + 2.0, 0.85);
+                    glide.finish(ui, t, chosen, step::BAR, 0.85);
                 });
             });
         });
@@ -266,7 +266,7 @@ impl NspApp {
             }
             Hit::Command(c) => {
                 if let Some(k) = c.chord {
-                    right -= keys_at(p, t, right, y, k);
+                    right -= keys_at(p, t, right, y, k, step::CHIP);
                 }
                 if files {
                     let at = pos2(r.left() + 21.0, y);
@@ -282,7 +282,7 @@ impl NspApp {
             }
         };
         resp.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, on, &text));
-        focus_ring(ui, &resp, r, step::CONTROL, t);
+        focus_ring(ui, &resp, r, step::BAR, t);
         resp
     }
 }

@@ -490,7 +490,7 @@ mod tests {
                 radius: 16.0,
                 look: LOOK,
                 opacity: 1.0,
-                pointer: None,
+                lamp: pos2(0.0, 0.0),
             }],
         };
         let info = PaintCallbackInfo {

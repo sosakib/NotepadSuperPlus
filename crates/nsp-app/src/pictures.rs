@@ -173,7 +173,7 @@ impl TestRenderer for Painter {
 
 /// The three buttons of a window on a Mac. The system draws them, at the place `header` asks for.
 fn lights(picture: &mut image::RgbaImage, scale: f32, liquid: bool) {
-    let (left, y) = if liquid { (18.0, 27.0) } else { (14.0, 23.0) };
+    let (left, y) = if liquid { (19.0, 26.0) } else { (14.0, 23.0) };
     let r = 7.0 * scale;
     for (i, c) in [[255, 95, 87], [254, 188, 46], [40, 200, 64]]
         .iter()
@@ -273,6 +273,7 @@ impl Scene {
         match word {
             "theme" => self.h.state_mut().config.theme = rest.into(),
             "menu" => self.h.state_mut().config.menu_style = rest.into(),
+            "icon" => self.h.state_mut().config.icon = rest.into(),
             "open" => self.h.state_mut().open(project.join(rest), None),
             "size" => {
                 self.h.set_size(pair().to_vec2());

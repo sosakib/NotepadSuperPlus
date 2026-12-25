@@ -1,5 +1,6 @@
 // The pictures of the README, one after the other.
 theme liquid-glass-light
+wait 150
 open ridge.rs
 open cabins.json
 open Packing list.txt
@@ -7,10 +8,11 @@ open weather.py
 open Itinerary.md
 wait 40
 view source
-wait 60
+wait 160
 say Opened ~/Night train/Itinerary.md
 
 theme lagoon
+wait 150
 key cmd+H
 wait 10
 type the
@@ -21,6 +23,7 @@ key Home
 wait 20
 
 theme liquid-glass
+wait 150
 key cmd+shift+F
 wait 10
 type cabin
@@ -31,6 +34,7 @@ wait 40
 take search
 
 theme prism
+wait 150
 view preview
 click Outline
 away
@@ -40,6 +44,7 @@ click Explorer
 away
 
 theme rose-quartz
+wait 150
 wait 40
 view split
 key cmd+shift+P
@@ -48,12 +53,14 @@ take palette
 key Escape
 
 theme liquid-glass-light
+wait 150
 key cmd+Comma
 wait 40
 take settings
 key Escape
 
 theme claret-night
+wait 150
 click Export document
 away
 wait 40
@@ -61,6 +68,7 @@ take export
 key Escape
 
 theme tide
+wait 150
 click weather.py#1
 away
 wait 40
@@ -70,6 +78,7 @@ say Opened ~/Night train/weather.py
 take code
 
 theme claret
+wait 150
 key cmd+W
 key cmd+W
 key cmd+W

@@ -2,7 +2,7 @@
 
 use crate::{EXE, Job, NAME, VERSION, copy, run, types, write};
 use image::RgbImage;
-use nsp_icons::{Res, draw, each_type, ico, kinds, render};
+use nsp_icons::{Look, Res, draw, each_type, ico, kinds, render};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -27,7 +27,7 @@ fn sidebar(path: &Path) -> Res<()> {
         };
         image::Rgb([mix(0), mix(1), mix(2)])
     });
-    let icon = render(&draw::app(208, false), 208)?;
+    let icon = render(&draw::app(208, false, Look::Light), 208)?;
     for (x, y, p) in icon.enumerate_pixels() {
         let under = out.get_pixel_mut(x + 60, y + 150);
         let a = f32::from(p.0[3]) / 255.0;
@@ -75,7 +75,7 @@ pub fn package(job: &Job) -> Res<()> {
     fs::create_dir_all(&icons)?;
     each_type(|k| {
         let to = icons.join(format!("{}.ico", k.extension));
-        ico(&to, &SIZES, |s| draw::file(k, s))
+        ico(&to, &SIZES, |s| draw::file(k, s, Look::Light))
     })?;
     write(job.stage.join("types.nsh"), types_script())?;
     sidebar(&job.stage.join("sidebar.bmp"))?;

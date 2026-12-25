@@ -1,6 +1,9 @@
 <div align="center">
 
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/branding/notepad-super-plus-256-dark.png">
 <img src="assets/branding/notepad-super-plus-256.png" alt="" width="128" height="128">
+</picture>
 
 # Notepad Super Plus
 
@@ -50,7 +53,9 @@ is a pleasure to look at.
 **Looking good**
 
 - Thirty themes, eight of them of real glass that bends the light behind it
-- Corners that bend gradually, like those of a phone
+- A light and a dark icon, for the app and for its files
+- Corners that bend gradually and fit into each other, as on Apple's devices
+- A light that runs round every panel, in the colour of the theme
 - A side menu with a lens that follows your pointer, and five other ways if you like one better
 
 **Looking after your files**
@@ -120,7 +125,7 @@ card, or with *Reduce transparency*, the same look is painted in solid colours.
 </tr>
 <tr>
 <td width="33%"><a href="assets/screenshots/themes/lagoon.webp"><img src="assets/screenshots/themes/lagoon.webp" alt="The app in the theme Lagoon"></a><br><b>Lagoon</b><br><sub>Deep teal glass with a mint glow</sub></td>
-<td width="33%"><a href="assets/screenshots/themes/prism.webp"><img src="assets/screenshots/themes/prism.webp" alt="The app in the theme Prism"></a><br><b>Prism</b><br><sub>Black glass that splits white light into its colours</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/prism.webp"><img src="assets/screenshots/themes/prism.webp" alt="The app in the theme Prism"></a><br><b>Prism</b><br><sub>Black glass with a silver glow</sub></td>
 </tr>
 </table>
 
@@ -194,8 +199,21 @@ Each of about ninety file types has its own icon with its ending on it, in the a
 manager of your system. The app offers itself for all of them and never takes one away from the
 program that opens it now.
 
+The logo and these icons exist twice, for the day and for the night. *Settings → Appearance → App
+icon* decides which ones the app wears: the light ones, the dark ones, or those that match the theme.
+The icons in your file manager are the light ones.
+
 <div align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/icon/file-types-dark.png">
 <img src="assets/icon/file-types.png" alt="Icons for md, txt, json, html, css, js, rs, py and many more" width="820">
+</picture>
+</div>
+
+<div align="center">
+<br>
+<img src="assets/screenshots/icons-dark.webp" alt="The app in the theme Prism with the dark icons, in the title bar, on the tabs and in the list of files" width="900">
+<br><sub>The dark icons in Prism</sub>
 </div>
 
 ## Build it
