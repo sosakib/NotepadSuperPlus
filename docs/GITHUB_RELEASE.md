@@ -14,8 +14,8 @@
    A tag does the same from the command line:
 
    ```sh
-   git tag -a v2.0.0 -m "Notepad Super Plus 2.0.0"
-   git push origin v2.0.0
+   git tag -a v2.1.0 -m "Notepad Super Plus 2.1.0"
+   git push origin v2.1.0
    ```
 4. **Try** the draft on a real computer, once over the previous version and once where the app has
    never been. Then publish it.

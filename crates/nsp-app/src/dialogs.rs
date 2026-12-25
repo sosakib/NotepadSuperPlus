@@ -4,15 +4,17 @@ use crate::app::{FileOp, Format, NAME, NspApp, Pick};
 use crate::doc::file_name;
 use crate::header::full_uv;
 use crate::icons;
+use crate::motion;
 use crate::paint::{self, Glass};
 use crate::palette::Palette;
+use crate::rail::{MenuStyle, style_card};
 use crate::style::{self, color, step};
 use crate::widgets::{
     self, Kind, button, caption, elided, field, focus_ring, keys_at, line_at, modal, toggle,
 };
 use eframe::egui::{
-    self, Color32, CursorIcon, Id, Key, Rect, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui,
-    UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    self, Color32, CursorIcon, Id, Key, Rect, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use nsp_core::commands::{COMMANDS, CommandId};
 use nsp_core::fsops;
@@ -33,6 +35,7 @@ pub const THEME_GROUPS: [(&str, Belongs); 4] = [
 #[derive(Clone, Copy, PartialEq)]
 pub enum SettingsTab {
     Appearance,
+    Menu,
     Editor,
     Accessibility,
     Shortcuts,
@@ -91,8 +94,10 @@ impl NspApp {
             ui.painter()
                 .vline(nav.right(), nav.y_range(), Stroke::new(1.0, paint::edge(t)));
             let mut y = nav.top() + 12.0;
+            let slot = ui.painter().add(egui::Shape::Noop);
             for (id, c, name) in [
                 (SettingsTab::Appearance, icons::PALETTE, "Appearance"),
+                (SettingsTab::Menu, icons::PANEL_LEFT, "Side menu"),
                 (SettingsTab::Editor, icons::TYPE, "Editor"),
                 (
                     SettingsTab::Accessibility,
@@ -109,14 +114,18 @@ impl NspApp {
                 resp.widget_info(|| WidgetInfo::selected(Role::Tab, true, on, name));
                 let p = ui.painter();
                 let fg = if on && t.liquid {
-                    paint::control(p, b, step::CONTROL + 2.0, t, 0.3);
+                    let to = b.translate(-nav.min.to_vec2());
+                    let at =
+                        motion::slide(ctx, Id::unique("settings lens"), to, motion::LENS, true);
+                    let at = at.translate(nav.min.to_vec2());
+                    p.set(slot, paint::clear(p, at, step::CONTROL + 2.0, t));
                     color(t.fg_primary)
                 } else if on {
                     paint::accent(p, b, step::CONTROL + 2.0, t, 0.0);
                     color(t.gradient_fg)
                 } else {
                     if resp.hovered() {
-                        p.rect_filled(b, step::CONTROL + 2.0, paint::lift(t, 0.5));
+                        paint::round(p, b, step::CONTROL + 2.0, paint::lift(t, 0.5));
                     }
                     color(t.fg_secondary)
                 };
@@ -152,6 +161,7 @@ impl NspApp {
                     ui.add_space(12.0);
                     match tab {
                         SettingsTab::Appearance => self.appearance(ui),
+                        SettingsTab::Menu => self.menu_settings(ui),
                         SettingsTab::Editor => self.editor_settings(ui),
                         SettingsTab::Accessibility => self.accessibility(ui),
                         SettingsTab::Shortcuts => shortcuts(ui, t),
@@ -207,7 +217,7 @@ impl NspApp {
             ui,
             t,
             "Match the system",
-            "Miami Sunset when the system is dark, Daybreak when it is light.",
+            "Liquid Glass when the system is dark, Liquid Glass Light when it is light.",
             |ui| {
                 toggle(ui, t, &mut on, "Match the system");
             },
@@ -233,6 +243,29 @@ impl NspApp {
                 });
             }
         }
+    }
+
+    fn menu_settings(&mut self, ui: &mut Ui) {
+        let t = self.theme;
+        let about = "How the menu at the left shows where you are. Point at one to try it.";
+        heading(ui, t, "Side menu", about);
+        let w = (ui.available_width() - 12.0 * 2.0) / 3.0;
+        for row in MenuStyle::ALL.chunks(3) {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                for s in row {
+                    let on = MenuStyle::of(&self.config.menu_style) == *s;
+                    if style_card(ui, t, *s, on, w) {
+                        self.config.menu_style = s.id().into();
+                    }
+                }
+            });
+            ui.add_space(12.0);
+        }
+        let hint = "Without them the menu is narrower. A small window always leaves them out.";
+        setting(ui, t, "Names below the icons", hint, |ui| {
+            toggle(ui, t, &mut self.config.menu_names, "Names below the icons");
+        });
     }
 
     fn editor_settings(&mut self, ui: &mut Ui) {
@@ -454,12 +487,13 @@ impl NspApp {
                         ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::click());
                     resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
                     let p = ui.painter();
-                    paint::card(p, r, 11.0, t, Glass::Card);
+                    paint::card(p, r, step::CARD, t, Glass::Card);
                     if on {
                         let s = Stroke::new(1.5, color(t.accent));
-                        p.rect_stroke(r, 11.0, s, StrokeKind::Inside);
+                        paint::ring(p, r, step::CARD, s);
                     } else if resp.hovered() {
-                        p.rect_filled(r, 11.0, paint::lift(t, 0.4));
+                        paint::glow(p, r, step::CARD, t, 1.0);
+                        paint::round(p, r, step::CARD, paint::lift(t, 0.25));
                     }
                     let y = r.center().y;
                     paint::gradient_text(
@@ -482,7 +516,7 @@ impl NspApp {
                         y + 10.0,
                         elided(p, about, 12.0, 400.0, color(t.fg_muted), r.width() - 70.0),
                     );
-                    focus_ring(ui, &resp, r, 11.0, t);
+                    focus_ring(ui, &resp, r, step::CARD, t);
                     if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                         *format = f;
                     }
@@ -746,9 +780,9 @@ fn choice<T: PartialEq + Clone>(
         i
     });
     let p = ui.painter();
-    paint::card(p, r, 8.0, t, Glass::Card);
+    paint::card(p, r, step::CONTROL, t, Glass::Card);
     if resp.hovered() {
-        p.rect_filled(r, 8.0, paint::lift(t, 0.4));
+        paint::round(p, r, step::CONTROL, paint::lift(t, 0.4));
     }
     line_at(
         p,
@@ -763,7 +797,7 @@ fn choice<T: PartialEq + Clone>(
         14.0,
         color(t.fg_muted),
     );
-    focus_ring(ui, &resp, r, 8.0, t);
+    focus_ring(ui, &resp, r, step::CONTROL, t);
     widgets::menu(egui::Popup::menu(&resp).width(192.0), t, |ui| {
         for v in all {
             if widgets::Row::new(&show(v))
@@ -813,7 +847,7 @@ fn shortcuts(ui: &mut Ui, t: &Theme) {
 
 /// A small picture of the window in another theme.
 fn theme_card(ui: &mut Ui, t: &Theme, x: &'static Theme, on: bool, w: f32) -> bool {
-    const ROUND: f32 = 12.0;
+    const ROUND: f32 = step::CARD;
     let (r, resp) = ui.allocate_exact_size(vec2(w, 118.0), Sense::click());
     resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, x.name));
     let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
@@ -822,7 +856,8 @@ fn theme_card(ui: &mut Ui, t: &Theme, x: &'static Theme, on: bool, w: f32) -> bo
         paint::halo(p, r, ROUND, t, 0.35);
     }
     paint::card(p, r, ROUND, t, Glass::Card);
-    p.rect_filled(r, ROUND, paint::lift(t, 0.5 * hot));
+    paint::round(p, r, ROUND, paint::lift(t, 0.3 * hot));
+    paint::glow(p, r, ROUND, t, 0.7 * hot);
 
     let shot = Rect::from_min_size(r.min, vec2(w, 78.0)).shrink2(vec2(5.0, 0.0));
     let shot = shot.with_min_y(r.top() + 5.0);
@@ -833,7 +868,7 @@ fn theme_card(ui: &mut Ui, t: &Theme, x: &'static Theme, on: bool, w: f32) -> bo
     } else {
         Stroke::new(1.0, paint::edge(t))
     };
-    p.rect_stroke(r, ROUND, line, StrokeKind::Inside);
+    paint::ring(p, r, ROUND, line);
     let y = r.bottom() - 19.0;
     let mark = if on { 24.0 } else { 0.0 };
     let name = elided(
@@ -874,51 +909,38 @@ fn window_sketch(p: &egui::Painter, r: Rect, radius: f32, x: &Theme) {
         pos2(r.right() - gap, r.bottom() - gap),
     );
     let round = |r: Rect, g: Glass| {
-        let k = radius as u8;
         let corners = if x.liquid {
-            egui::CornerRadius::same(4)
+            [5.0; 4]
         } else if g == Glass::Side {
-            egui::CornerRadius {
-                nw: k,
-                ne: 0,
-                sw: k,
-                se: 0,
-            }
+            [radius, 0.0, 0.0, radius]
         } else {
-            egui::CornerRadius {
-                nw: 0,
-                ne: 0,
-                sw: 0,
-                se: k,
-            }
+            [0.0, 0.0, radius, 0.0]
         };
-        p.rect_filled(r, corners, paint::fill(x, g));
+        paint::round_each(p, r, corners, paint::fill(x, g));
         if x.liquid {
-            let line = Stroke::new(0.7, paint::edge(x));
-            p.rect_stroke(r, corners, line, StrokeKind::Inside);
+            paint::ring_each(p, r, corners, Stroke::new(0.7, paint::edge(x)));
         }
     };
-    p.rect_stroke(
-        r,
-        radius,
-        Stroke::new(1.0, paint::edge(x)),
-        StrokeKind::Middle,
-    );
+    paint::ring(p, r, radius, Stroke::new(1.0, paint::edge(x)));
     if x.liquid {
-        // The rail with its orb.
+        // The rail with its lens.
         let rail = Rect::from_min_max(
             pos2(r.left() + gap, side.top()),
             pos2(r.left() + gap + 7.0, side.bottom()),
         );
-        p.rect_filled(rail, 3.5, paint::rail(x).body);
-        let orb = Rect::from_center_size(rail.center_top() + vec2(0.0, 3.5), vec2(5.6, 5.6));
-        p.circle_filled(orb.center(), 2.8, color(x.gradient[0]));
+        paint::round(p, rail, 3.5, paint::rail(x).body);
+        let lens = Rect::from_center_size(rail.center_top() + vec2(0.0, 4.5), vec2(5.6, 7.0));
+        p.rect_filled(lens, 2.4, color(x.gradient[0]));
     }
     round(side, Glass::Side);
     round(page, Glass::Editor);
     let middle = pos2(r.center().x + r.width() * 0.1, r.top() + head / 2.0);
     let pill = Rect::from_center_size(middle, vec2(26.0, 6.0));
-    paint::solid(p, pill, 3.0, x, 0.0);
+    if x.liquid {
+        p.add(paint::clear(p, pill, 3.0, x));
+    } else {
+        paint::solid(p, pill, 3.0, x, 0.0);
+    }
     for (i, k) in [0.7, 0.5, 0.6].iter().enumerate() {
         let y = r.top() + 20.0 + i as f32 * 9.0;
         let b = Rect::from_min_size(

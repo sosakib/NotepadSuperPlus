@@ -1,6 +1,6 @@
 # Brand Guidelines — Notepad Super Plus
 
-Version 2.0 · Last updated 2026-12-23
+Version 2.1 · Last updated 2026-12-26
 
 This document governs how the Notepad Super Plus mark, palette and interface conventions are
 used. It describes what the repository actually contains today; where something is a
@@ -97,7 +97,7 @@ Don't lower a limit. Fix the palette.
 
 ## 3. Glass and gradients
 
-Version 2 has two families of glass. The six liquid themes are described in
+Version 2 has two families of glass. The eight liquid themes are described in
 [DESIGN.md](../DESIGN.md), together with buttons, sizes and movement. The twelve themes that glow
 share this recipe:
 
@@ -119,7 +119,7 @@ The ten themes of version 1 are still there, flat and unchanged, for everyone wh
 
 | Liquid glass | Glass, dark | Glass, light | Classic |
 |---|---|---|---|
-| Liquid Glass, Liquid Glass Light, Claret, Claret Night, Tide, Dusk | Miami Sunset, Aurora, Ocean Glass, Ultraviolet, Emerald Mist, Rose Quartz, Golden Hour, Graphite | Daybreak, Glacier, Lilac Cloud, Mint Paper | Apple Dark, Apple Light, Midnight Blue, GitHub, Nord, Catppuccin, Everforest, Solarized Light, Minimal Monochrome, High Contrast |
+| Liquid Glass, Liquid Glass Light, Claret, Claret Night, Tide, Dusk, Lagoon, Prism | Miami Sunset, Aurora, Ocean Glass, Ultraviolet, Emerald Mist, Rose Quartz, Golden Hour, Graphite | Daybreak, Glacier, Lilac Cloud, Mint Paper | Apple Dark, Apple Light, Midnight Blue, GitHub, Nord, Catppuccin, Everforest, Solarized Light, Minimal Monochrome, High Contrast |
 
 ---
 
@@ -134,8 +134,11 @@ fonts of the system.
 
 ## 5. Shape and motion
 
-Corners are 8 for controls, 12 for cards and 16 for windows inside the window. Hover and focus
-fade in about a tenth of a second. Nothing else moves by itself.
+The tile of the mark and everything in the app have the same kind of corner: one that bends
+gradually and has no kink where it begins. Use it around the app as well, in Figma with *Corner
+smoothing* at 60 %, in CSS with `corner-shape: squircle` where the browser knows it.
+
+Sizes and movement are in [DESIGN.md](../DESIGN.md#steps). Nothing moves by itself.
 
 ---
 

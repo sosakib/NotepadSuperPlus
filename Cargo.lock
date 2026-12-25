@@ -1117,10 +1117,14 @@ checksum = "be56f03a22813b10801b61e4f4e7e1ee26fae0f461c617920387bde44749f101"
 dependencies = [
  "eframe",
  "egui",
+ "egui-wgpu",
+ "image",
  "kittest",
  "log",
+ "pollster 1.0.3",
  "serde",
  "toml",
+ "wgpu",
 ]
 
 [[package]]
@@ -2514,7 +2518,7 @@ dependencies = [
 
 [[package]]
 name = "notepad-super-plus"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "dirs",
  "eframe",
@@ -2572,7 +2576,7 @@ dependencies = [
 
 [[package]]
 name = "nsp-core"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "ammonia",
  "chardetng",
@@ -2597,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "nsp-glass"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "egui",
  "egui-wgpu",
@@ -2609,7 +2613,7 @@ dependencies = [
 
 [[package]]
 name = "nsp-icons"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "icns",
  "image",
@@ -2619,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "nsp-package"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "image",
  "nsp-core",

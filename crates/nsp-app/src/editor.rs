@@ -1691,7 +1691,7 @@ impl EditorView {
             let bottom = y + rows as f32 * rh;
             if line == caret_line && focused && sels.len() == 1 && !big {
                 let r = Rect::from_min_max(pos2(rect.left() + 6.0, y), pos2(text.right(), bottom));
-                painter.rect_filled(r, style::step::CHIP, crate::paint::lift(t, 0.32));
+                crate::paint::round(&painter, r, style::step::CHIP, crate::paint::lift(t, 0.32));
             }
             // Backgrounds first, then text, then carets.
             let first_mark = marks.found.partition_point(|r| r.end < start);

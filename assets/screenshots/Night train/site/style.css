@@ -1,0 +1,11 @@
+:root {
+  --ink: #1b1d22;
+  --sea: #2f7f86;
+}
+
+main {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 64ch;
+  color: var(--ink);
+}

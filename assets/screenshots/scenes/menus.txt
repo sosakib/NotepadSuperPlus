@@ -1,0 +1,35 @@
+// The six ways the side menu shows where you are.
+theme lagoon
+open weather.py
+open Packing list.txt
+open Itinerary.md
+wait 40
+view split
+wait 60
+say Opened ~/Night train/Itinerary.md
+menu lens
+wait 40
+take menu-lens
+menu neon
+wait 40
+take menu-neon
+menu bounce
+wait 40
+take menu-bounce
+menu wave
+wait 40
+take menu-wave
+menu spotlight
+wait 40
+take menu-spotlight
+menu button
+wait 40
+take menu-button
+menu lens
+key cmd+Comma
+wait 20
+click Side menu
+wait 20
+over Bounce
+wait 40
+take menu

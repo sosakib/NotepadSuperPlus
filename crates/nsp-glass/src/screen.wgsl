@@ -1,5 +1,5 @@
 // One triangle that covers everything. The scissor cuts it to size.
-@group(0) @binding(0) var<uniform> u: array<vec4f, 8>;
+@group(0) @binding(0) var<uniform> u: array<vec4f, 9>;
 @group(0) @binding(1) var sharp: texture_2d<f32>;
 @group(0) @binding(2) var soft: texture_2d<f32>;
 @group(0) @binding(3) var linear: sampler;

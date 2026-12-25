@@ -13,6 +13,10 @@ pub const FILE_NAME: &str = "config.toml";
 pub struct Config {
     /// Theme id, or "system" to follow the operating system.
     pub theme: String,
+    /// The id of the way the side menu shows where you are.
+    pub menu_style: String,
+    /// Whether the side menu has names below its icons.
+    pub menu_names: bool,
     pub word_wrap: bool,
     pub font_family: String,
     pub font_size: u32,
@@ -33,6 +37,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            menu_style: "lens".into(),
+            menu_names: true,
             word_wrap: true,
             font_family: "Cascadia Code".into(),
             font_size: 14,
@@ -107,6 +113,8 @@ mod tests {
         let d = tempdir().unwrap();
         let cfg = Config {
             theme: "nord".into(),
+            menu_style: "wave".into(),
+            menu_names: false,
             font_size: 18,
             ..Config::default()
         };

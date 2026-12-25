@@ -4,13 +4,18 @@
 //! the bars as well) is real: [`nsp_glass`] blurs and bends what is behind it. A panel that
 //! only covers the backdrop is painted as a tint: the backdrop is a smooth gradient, and
 //! blurring a smooth gradient changes nothing. Without a graphics card everything is painted.
+//!
+//! Everything round has the corners of [`nsp_glass::Corner`], which bend gradually. The toolkit
+//! would draw quarters of a circle, so shapes of a visible size are drawn by [`round`] and
+//! [`ring`] here.
 
 use crate::style::{self, color, mix};
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
-    Vec2, pos2, text::LayoutJob, vec2,
+    self, Align2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, text::LayoutJob,
+    vec2,
 };
 use nsp_core::theme::{Rgb, Theme};
+use nsp_glass::Corner;
 use std::sync::Arc;
 
 fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -57,7 +62,8 @@ pub fn backdrop(p: &Painter, rect: Rect, t: &Theme, alpha: f32) {
 pub fn scene(p: &Painter, window: Rect, page: Rect, radius: f32, t: &Theme) {
     let light = light(t, Part::of(window, window));
     // What the round corners of the page leave free is still painted.
-    let hole = page.shrink(radius).intersect(window);
+    let corner = Corner::new(page.size(), radius);
+    let hole = page.shrink2(vec2(corner.x, corner.y)).intersect(window);
     for r in [
         window.with_max_y(hole.top()),
         window.with_min_y(hole.bottom()),
@@ -77,7 +83,7 @@ pub fn backdrop_rounded(p: &Painter, rect: Rect, radius: f32, t: &Theme) {
     p.add(light(
         t,
         Part {
-            corners: CornerRadius::same(radius as u8),
+            corners: [radius; 4],
             soft: t.liquid.then_some(0.03),
             ..Part::of(rect, rect)
         },
@@ -160,14 +166,7 @@ fn sheets(p: &Painter, window: Rect, t: &Theme) {
 /// The same scene out of focus with paper on top, for a page that text stands on. It lies
 /// still, so it can be worked out from the shapes instead of blurring a picture of them. The
 /// paper is mixed in at once, which saves a layer of this size.
-pub fn page(
-    p: &Painter,
-    area: Rect,
-    window: Rect,
-    corners: CornerRadius,
-    paper: Color32,
-    t: &Theme,
-) {
+pub fn page(p: &Painter, area: Rect, window: Rect, corners: Corners, paper: Color32, t: &Theme) {
     p.add(light(
         t,
         Part {
@@ -184,15 +183,22 @@ pub fn page(
 pub const PAGE_EDGE: f32 = 0.75;
 
 pub fn page_edge(p: &Painter, area: Rect, radius: f32, t: &Theme) {
-    let line = Stroke::new(PAGE_EDGE * 2.0, color(t.bg_app));
-    p.rect_stroke(area, radius, line, StrokeKind::Inside);
+    ring(
+        p,
+        area,
+        radius,
+        Stroke::new(PAGE_EDGE * 2.0, color(t.bg_app)),
+    );
 }
+
+/// The radius of each corner, clockwise from the top left.
+pub type Corners = [f32; 4];
 
 /// A part of the light in a window.
 struct Part {
     rect: Rect,
     window: Rect,
-    corners: CornerRadius,
+    corners: Corners,
     alpha: f32,
     /// How soft the edges of the sheets in it are. There are none without it.
     soft: Option<f32>,
@@ -205,7 +211,7 @@ impl Part {
         Self {
             rect,
             window,
-            corners: CornerRadius::ZERO,
+            corners: [0.0; 4],
             alpha: 1.0,
             soft: None,
             paper: Color32::TRANSPARENT,
@@ -219,42 +225,29 @@ fn blend(c: &mut [f32; 3], with: Rgb, k: f32) {
     }
 }
 
-/// How far a round corner cuts into a row that is `y` away from the edge.
-fn corner(radius: f32, y: f32) -> f32 {
-    let up = (radius - y).max(0.0);
-    radius - (radius * radius - up * up).max(0.0).sqrt()
-}
-
 fn light(t: &Theme, part: Part) -> Shape {
     let Part { rect, window, .. } = part;
-    if !t.glass {
-        return Shape::rect_filled(rect, part.corners, color(t.bg_app));
-    }
-    let [nw, ne, sw, se] = [
-        part.corners.nw,
-        part.corners.ne,
-        part.corners.sw,
-        part.corners.se,
-    ]
-    .map(f32::from);
-    let radius = nw.max(ne).max(sw).max(se);
+    let corners = part.corners.map(|r| Corner::new(rect.size(), r));
+    let reach = corners.iter().map(|c| c.y).fold(0.0, f32::max);
     const X: u32 = 40;
     // More rows where the corners need them.
     const ROWS: usize = 26;
-    let bend: Vec<f32> = (0..if radius > 0.0 { 10 } else { 0 })
-        .map(|i| radius * (1.0 - (i as f32 * std::f32::consts::PI / 20.0).cos()))
+    const BEND: usize = 14;
+    let bend: Vec<f32> = (0..if reach > 0.0 { BEND } else { 0 })
+        .map(|i| reach * (1.0 - (i as f32 / BEND as f32 * std::f32::consts::FRAC_PI_2).cos()))
         .collect();
     let mut rows = bend.clone();
-    let inner = rect.height() - 2.0 * radius;
-    rows.extend((0..=ROWS).map(|i| radius + inner * i as f32 / ROWS as f32));
+    let inner = rect.height() - 2.0 * reach;
+    rows.extend((0..=ROWS).map(|i| reach + inner * i as f32 / ROWS as f32));
     rows.extend(bend.iter().rev().map(|y| rect.height() - y));
     let mut mesh = Mesh::default();
     mesh.reserve_vertices((X as usize + 1) * rows.len());
     let aspect = window.height() / window.width().max(1.0);
     for row in &rows {
         let up = rect.height() - row;
-        let left = rect.left() + corner(nw, *row).max(corner(sw, up));
-        let right = rect.right() - corner(ne, *row).max(corner(se, up));
+        let [nw, ne, se, sw] = corners;
+        let left = rect.left() + nw.inset(*row).max(sw.inset(up));
+        let right = rect.right() - ne.inset(*row).max(se.inset(up));
         for x in 0..=X {
             let at = pos2(
                 egui::lerp(left..=right, x as f32 / X as f32),
@@ -263,6 +256,10 @@ fn light(t: &Theme, part: Part) -> Shape {
             let u = (at.x - window.left()) / window.width().max(1.0);
             let v = (at.y - window.top()) / window.height().max(1.0);
             let mut c = [t.bg_app.0, t.bg_app.1, t.bg_app.2].map(f32::from);
+            if !t.glass {
+                mesh.colored_vertex(at, color(t.bg_app));
+                continue;
+            }
             if t.liquid && part.alpha >= 1.0 {
                 // The wall the sheets lie against.
                 blend(&mut c, t.glows[1].color, WALL);
@@ -309,7 +306,7 @@ pub enum Glass {
     Strip,
     /// The side panel.
     Side,
-    /// The dark capsule of the liquid themes that leads to the panels.
+    /// The capsule that leads to the panels.
     Rail,
     /// The source editor, the most solid one, so that code stays easy to read.
     Editor,
@@ -398,7 +395,7 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
         },
         Glass::Rail => Mix {
             blur: 18.0,
-            tint: 0.80,
+            tint: if t.dark { 0.72 } else { 0.62 },
             rim: (12.0, 14.0),
             clear: 0.35,
             shine: 0.80,
@@ -453,6 +450,7 @@ pub fn recipe(t: &Theme, g: Glass) -> Option<nsp_glass::Look> {
         clear: m.clear * lens,
         saturation: 1.35,
         shine: m.shine * lens * if t.dark { 1.0 } else { 1.3 },
+        prism: t.prism,
         edge: [edge, edge, edge, if t.dark { 0.13 } else { 0.11 }],
         shadow: m.shadow.0 * if t.dark { 1.0 } else { 0.42 },
         reach: m.shadow.1,
@@ -471,7 +469,7 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
     let Stage { engine, solid, .. } = stage(p.ctx());
     if let Some(engine) = engine.filter(|_| real) {
         let make = |&(rect, radius, g): &(Rect, f32, Glass)| {
-            let lit = t.liquid && matches!(g, Glass::Bar | Glass::Strip | Glass::Side);
+            let lit = t.liquid && !matches!(g, Glass::Menu | Glass::Dialog);
             let pointer = p.ctx().pointer_hover_pos().filter(|_| lit);
             Some(nsp_glass::Pane {
                 rect,
@@ -498,14 +496,8 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
             color: Color32::BLACK.gamma_multiply(alpha * if t.dark { 1.0 } else { 0.4 }),
         };
         out.push(shadow.as_shape(rect, radius).into());
-        let body = painted(t, g, solid);
-        out.push(Shape::Rect(egui::epaint::RectShape::new(
-            rect,
-            radius,
-            body,
-            line,
-            StrokeKind::Inside,
-        )));
+        out.push(rounded(p, rect, radius, painted(t, g, solid)));
+        out.push(ringed(p, rect, radius, line));
     }
     Shape::Vec(out)
 }
@@ -515,6 +507,7 @@ pub fn panes(p: &Painter, list: &[(Rect, f32, Glass)], t: &Theme) -> Shape {
 pub fn scroll_edges(p: &Painter, page: Rect, radius: f32, bars: [f32; 2], t: &Theme) {
     const ROWS: u32 = 14;
     let base = color(t.bg_app);
+    let corner = Corner::new(page.size(), radius);
     for (height, top) in [(bars[0], true), (bars[1], false)] {
         if height <= 0.0 {
             continue;
@@ -524,7 +517,7 @@ pub fn scroll_edges(p: &Painter, page: Rect, radius: f32, bars: [f32; 2], t: &Th
             let k = i as f32 / ROWS as f32;
             let y = k * height;
             // Follows the round corners of the page.
-            let inset = corner(radius, y);
+            let inset = corner.inset(y);
             let alpha = 0.94 * (1.0 - k * k * (3.0 - 2.0 * k));
             let y = if top {
                 page.top() + y
@@ -567,6 +560,10 @@ pub fn edge(t: &Theme) -> Color32 {
 /// The lit edge of a clear pane: bright along the top, where the light comes from, and a
 /// third as strong on the other sides. An even line all round would turn the pane into a box.
 pub fn rim(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
+    p.add(rimmed(p, rect, radius, t, strength));
+}
+
+fn rimmed(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) -> Shape {
     let (top, side) = if t.dark {
         (
             Color32::WHITE.gamma_multiply(0.34),
@@ -576,46 +573,108 @@ pub fn rim(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
         // White cannot be seen on a bright pane, so the sides are drawn in ink.
         (Color32::WHITE, color(t.fg_primary).gamma_multiply(0.11))
     };
-    let soft = 0.5 / p.pixels_per_point();
     let reach = (rect.height() * 0.3).clamp(4.0, 18.0);
-    let ring = outline(rect, radius);
-    let n = ring.len() as u32;
-    let mut mesh = Mesh::default();
-    for (q, normal) in &ring {
-        let c = lerp(top, side, (q.y - rect.top()) / reach).gamma_multiply(strength);
-        for (depth, c) in [
-            (-soft, Color32::TRANSPARENT),
-            (soft, c),
-            (1.0 - soft, c),
-            (1.0 + soft, Color32::TRANSPARENT),
-        ] {
-            mesh.colored_vertex(*q - *normal * depth, c);
-        }
-    }
-    for i in 0..n {
-        for k in 0..3 {
-            let (a, b) = (4 * i + k, 4 * ((i + 1) % n) + k);
-            mesh.add_triangle(a, a + 1, b);
-            mesh.add_triangle(a + 1, b, b + 1);
-        }
-    }
-    p.add(Shape::mesh(mesh));
+    let prism = t.prism * 0.8;
+    band(p, &outline(rect, radius), 1.0, |q| {
+        let up = 1.0 - ((q.y - rect.top()) / reach).clamp(0.0, 1.0);
+        let c = lerp(side, top, up);
+        // The sides are only a trace, so the colours need a little more of them to show.
+        let split = spectrum(rect, q).gamma_multiply(0.20 + 0.30 * up);
+        lerp(c, split, prism).gamma_multiply(strength)
+    })
 }
 
-/// A clear control: a glass button, a field, the frame of a switch. `hot` lights it up.
+/// White light on its way through a prism: what the rim of real glass does in its shader. The
+/// colours come round twice on the way round the pane.
+fn spectrum(rect: Rect, q: Pos2) -> Color32 {
+    let d = (q - rect.center()) / rect.size().max(Vec2::splat(1.0));
+    let turn = d.y.atan2(d.x) * 2.0;
+    let [r, g, b] = [3.5, 1.4, 5.6].map(|a: f32| 0.70 + 0.30 * (turn + a).cos());
+    egui::Rgba::from_rgb(r, g, b).into()
+}
+
+/// A clear control: a glass button, a field, the frame of a switch. `hot` lights it up, most
+/// of all where the pointer is.
 pub fn control(p: &Painter, rect: Rect, radius: f32, t: &Theme, hot: f32) {
     if t.liquid {
         let white = if t.dark {
-            0.10 + 0.09 * hot
+            0.10 + 0.05 * hot
         } else {
-            0.62 + 0.34 * hot
+            0.62 + 0.30 * hot
         };
-        p.rect_filled(rect, radius, Color32::WHITE.gamma_multiply(white));
+        round(p, rect, radius, Color32::WHITE.gamma_multiply(white));
+        glow(p, rect, radius, t, hot);
         rim(p, rect, radius, t, 1.0);
     } else {
         card(p, rect, radius, t, Glass::Card);
-        p.rect_filled(rect, radius, lift(t, 0.7 * hot));
+        round(p, rect, radius, lift(t, 0.7 * hot));
     }
+}
+
+/// The clear lens that marks what is chosen in a bar, as one shape.
+pub fn clear(p: &Painter, rect: Rect, radius: f32, t: &Theme) -> Shape {
+    let (top, foot) = if t.dark { (0.24, 0.13) } else { (0.96, 0.72) };
+    let ring = outline(rect, radius);
+    let shadow = egui::Shadow {
+        offset: [0, 2],
+        blur: 8,
+        spread: 0,
+        color: Color32::BLACK.gamma_multiply(if t.dark { 0.22 } else { 0.10 }),
+    };
+    let body = fanned(p, &ring, rect.center(), |q| {
+        let y = (q.y - rect.top()) / rect.height().max(1.0);
+        Color32::WHITE.gamma_multiply(egui::lerp(top..=foot, y.clamp(0.0, 1.0)))
+    });
+    Shape::Vec(vec![
+        shadow.as_shape(rect.shrink(1.0), radius).into(),
+        body,
+        rimmed(p, rect, radius, t, 1.2),
+    ])
+}
+
+/// The light a hand brings along: soft, and brightest below the pointer. Glass takes it, paper
+/// doesn't.
+pub fn glow(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32) {
+    let Some(at) = p.ctx().pointer_latest_pos().filter(|_| strength > 0.0) else {
+        return;
+    };
+    let light = if t.dark {
+        Color32::WHITE.gamma_multiply(0.17 * strength)
+    } else if t.liquid {
+        Color32::WHITE.gamma_multiply(0.75 * strength)
+    } else {
+        color(t.accent).gamma_multiply(0.10 * strength)
+    };
+    let reach = rect.size().min_elem().clamp(40.0, 120.0) * 1.1;
+    let at = rect.shrink(1.0).clamp(at);
+    let ring = outline(rect, radius);
+    let fall = |d: f32| {
+        let k = (1.0 - d / reach).clamp(0.0, 1.0);
+        light.gamma_multiply(k * k * (3.0 - 2.0 * k))
+    };
+    // From the pointer to every point of the outline, with a few steps on the way.
+    const STEPS: u32 = 6;
+    let n = ring.len() as u32;
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(at, light);
+    for (q, normal) in &ring {
+        let way = *q - *normal * 0.5 - at;
+        let far = way.length();
+        let lit = far.min(reach);
+        for s in 1..=STEPS {
+            let d = lit * s as f32 / STEPS as f32;
+            mesh.colored_vertex(at + way * (d / far.max(0.01)), fall(d));
+        }
+    }
+    for i in 0..n {
+        let (a, b) = (1 + i * STEPS, 1 + (i + 1) % n * STEPS);
+        mesh.add_triangle(0, a, b);
+        for s in 0..STEPS - 1 {
+            mesh.add_triangle(a + s, a + s + 1, b + s);
+            mesh.add_triangle(a + s + 1, b + s, b + s + 1);
+        }
+    }
+    p.add(Shape::mesh(mesh));
 }
 
 /// The one strong button of a view, or what is chosen. The liquid themes make it of solid ink,
@@ -623,9 +682,93 @@ pub fn control(p: &Painter, rect: Rect, radius: f32, t: &Theme, hot: f32) {
 pub fn solid(p: &Painter, rect: Rect, radius: f32, t: &Theme, hot: f32) {
     if t.liquid {
         let shade = if t.dark { 0.10 } else { 0.16 };
-        p.rect_filled(rect, radius, mix(t.fg_primary, t.accent, shade * hot));
+        round(p, rect, radius, mix(t.fg_primary, t.accent, shade * hot));
     } else {
         accent(p, rect, radius, t, hot * 0.10);
+    }
+}
+
+/// The colours of the lens: the piece of lit glass that marks where you are.
+pub struct Lens {
+    pub top: Color32,
+    pub body: Color32,
+    pub foot: Color32,
+    /// For what stands on it.
+    pub ink: Color32,
+}
+
+pub fn lens_colors(t: &Theme) -> Lens {
+    let ink = if t.glass { t.gradient_fg } else { t.accent_fg };
+    let [a, b] = if t.glass {
+        t.gradient
+    } else {
+        [t.accent, t.accent]
+    };
+    // Away from the ink until small text can be read.
+    let far = if ink.luminance() > 0.5 {
+        Rgb(0, 0, 0)
+    } else {
+        Rgb(255, 255, 255)
+    };
+    let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
+    let clear = |c: Rgb, floor: f64| {
+        (0..=20)
+            .map(|i| mix(c, far, i as f32 * 0.04))
+            .find(|c| ink.contrast(rgb(*c)) >= floor)
+            .unwrap_or_else(|| color(far))
+    };
+    let body = clear(rgb(mix(a, b, 0.55)), 4.0);
+    Lens {
+        top: clear(
+            rgb(mix(rgb(mix(a, b, 0.12)), Rgb(255, 255, 255), 0.08)),
+            3.0,
+        ),
+        body,
+        foot: clear(b, 5.2),
+        ink: color(ink),
+    }
+}
+
+impl Lens {
+    /// Its colour at a height, from 0 at the top to 1. The light from above ends early, the
+    /// rest gets slowly deeper.
+    fn at(&self, y: f32) -> Color32 {
+        if y < 0.45 {
+            lerp(self.top, self.body, y / 0.45)
+        } else {
+            lerp(self.body, self.foot, (y - 0.45) / 0.55)
+        }
+    }
+}
+
+/// Paints the lens: glass in the colour of the theme that glows a little and is lit from above.
+pub fn lens(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f32, neon: f32) {
+    if strength <= 0.0 {
+        return;
+    }
+    let c = lens_colors(t);
+    if t.glass {
+        let shadow = egui::Shadow {
+            offset: [0, 0],
+            blur: 18,
+            spread: 0,
+            color: color(t.gradient[0]).gamma_multiply((0.42 + 0.30 * neon) * strength),
+        };
+        p.add(shadow.as_shape(rect, radius));
+    }
+    let fade = |c: Color32| c.gamma_multiply(strength);
+    let ring_ = outline(rect, radius);
+    fan(p, &ring_, rect.center(), |q| {
+        fade(c.at((q.y - rect.top()) / rect.height().max(1.0)))
+    });
+    if t.glass {
+        let bright = lerp(Color32::WHITE, color(t.accent), 0.25 + 0.45 * neon);
+        let low = color(t.accent).gamma_multiply(0.45 + 0.4 * neon);
+        p.add(band(p, &ring_, 1.0, |q| {
+            let up = 1.0 - ((q.y - rect.top()) / (rect.height() * 0.7)).clamp(0.0, 1.0);
+            let c = lerp(low, bright.gamma_multiply(0.85), up);
+            fade(lerp(c, spectrum(rect, q), t.prism * 0.5))
+        }));
     }
 }
 
@@ -651,21 +794,20 @@ pub fn float_shadow(p: &Painter, rect: Rect, radius: f32, t: &Theme, strength: f
     p.add(shadow.as_shape(from, radius));
 }
 
-/// The colours of the dark capsule. It is dark by day too, so the way around the window is
-/// always the first thing one finds.
+/// The colours of the capsule that leads to the panels.
 pub struct Rail {
     pub top: Color32,
     pub body: Color32,
     pub icon: Color32,
-    /// Dark enough for an icon on the orb and for the ground of a name tag.
+    /// The ground of a name tag.
     pub deep: Color32,
 }
 
 pub fn rail(t: &Theme) -> Rail {
     let black = Rgb(0, 0, 0);
-    // A trace of the accent keeps it in the hue of the theme.
-    let warm = |c: Color32| lerp(c, color(t.gradient[1]), 0.12);
     if t.dark {
+        // A trace of the accent keeps it in the hue of the theme.
+        let warm = |c: Color32| lerp(c, color(t.gradient[1]), 0.12);
         Rail {
             top: warm(mix(t.bg_app, t.fg_primary, 0.20)),
             body: warm(mix(t.bg_app, black, 0.25)),
@@ -674,124 +816,152 @@ pub fn rail(t: &Theme) -> Rail {
         }
     } else {
         Rail {
-            top: warm(mix(t.fg_primary, t.bg_surface, 0.26)),
-            body: warm(mix(t.fg_primary, t.bg_surface, 0.10)),
-            icon: color(t.bg_app),
+            top: Color32::WHITE,
+            body: color(t.bg_raised),
+            icon: color(t.fg_secondary),
             deep: color(t.fg_primary),
         }
     }
 }
 
-/// The light, middle and dark of the orb.
-fn orb_colors(t: &Theme) -> [Color32; 3] {
-    let (white, black) = (Rgb(255, 255, 255), Rgb(0, 0, 0));
-    [
-        mix(t.gradient[0], white, 0.76),
-        mix(t.gradient[0], white, 0.24),
-        mix(t.gradient[1], black, 0.14),
-    ]
-}
-
-/// A small glowing ball, lit from above. It marks where you are, and is the only thing in the
-/// window that glows.
-pub fn orb(p: &Painter, rect: Rect, t: &Theme, strength: f32) {
-    const RINGS: u32 = 9;
-    const AROUND: u32 = 40;
-    let [hi, mid, lo] = orb_colors(t);
-    let glow = egui::Shadow {
-        offset: [0, 0],
-        blur: 16,
-        spread: 1,
-        color: mid.gamma_multiply(if t.dark { 0.55 } else { 0.62 } * strength),
-    };
-    p.add(glow.as_shape(rect, rect.width().min(rect.height()) / 2.0));
-    let (middle, half) = (rect.center(), rect.size() / 2.0);
-    let soft = 0.5 / p.pixels_per_point();
-    // Where the light falls, as seen from the middle.
-    let lamp = vec2(0.0, -0.68);
-    let shade = |q: Vec2| {
-        let d = (q - lamp).length() / 1.96;
-        let c = if d < 0.54 {
-            lerp(hi, mid, d / 0.54)
-        } else {
-            lerp(mid, lo, (d - 0.54) / 0.46)
-        };
-        // A bright line along the top and a dark one along the bottom make it round.
-        let edge = ((q.length() - 0.78) / 0.22).clamp(0.0, 1.0);
-        let up = -q.y / q.length().max(0.01);
-        let c = lerp(c, Color32::WHITE, 0.55 * edge * up.max(0.0).powi(2));
-        lerp(c, lo, 0.75 * edge * (-up).max(0.0)).gamma_multiply(strength)
-    };
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(middle, shade(Vec2::ZERO));
-    for ring in 1..=RINGS + 1 {
-        for i in 0..AROUND {
-            let a = std::f32::consts::TAU * i as f32 / AROUND as f32;
-            let n = vec2(a.cos(), a.sin());
-            let (k, c) = if ring > RINGS {
-                (1.0, Color32::TRANSPARENT)
-            } else {
-                let k = ring as f32 / RINGS as f32;
-                (k, shade(n * k))
-            };
-            let out = if ring > RINGS {
-                soft
-            } else if ring == RINGS {
-                -soft
-            } else {
-                0.0
-            };
-            mesh.colored_vertex(middle + n * k * half + n * out, c);
-        }
-    }
-    for i in 0..AROUND {
-        mesh.add_triangle(0, 1 + i, 1 + (i + 1) % AROUND);
-        for ring in 0..RINGS {
-            let (a, b) = (1 + ring * AROUND + i, 1 + ring * AROUND + (i + 1) % AROUND);
-            mesh.add_triangle(a, b, a + AROUND);
-            mesh.add_triangle(b, a + AROUND, b + AROUND);
-        }
-    }
-    p.add(Shape::mesh(mesh));
-}
-
 pub fn card(p: &Painter, rect: Rect, radius: f32, t: &Theme, g: Glass) {
+    round(p, rect, radius, fill(t, g));
     if t.liquid {
-        p.rect_filled(rect, radius, fill(t, g));
         rim(p, rect, radius, t, 0.8);
-        return;
+    } else {
+        ring(p, rect, radius, Stroke::new(1.0, edge(t)));
     }
-    p.rect(
-        rect,
-        radius,
-        fill(t, g),
-        Stroke::new(1.0, edge(t)),
-        StrokeKind::Inside,
-    );
 }
 
-/// The outline of a rounded rectangle, clockwise from the top left corner.
-fn outline(rect: Rect, radius: f32) -> Vec<(Pos2, Vec2)> {
-    let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
-    let steps = ((r / 1.5) as usize).clamp(4, 24);
-    let mut out = Vec::with_capacity(4 * (steps + 1));
-    for (i, (cx, cy)) in [
-        (rect.left() + r, rect.top() + r),
-        (rect.right() - r, rect.top() + r),
-        (rect.right() - r, rect.bottom() - r),
-        (rect.left() + r, rect.bottom() - r),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+/// The outline of a rounded rectangle with the direction it faces, clockwise from the top left
+/// corner.
+pub fn outline(rect: Rect, radius: f32) -> Vec<(Pos2, Vec2)> {
+    outline_of(rect, [radius; 4])
+}
+
+fn outline_of(rect: Rect, corners: Corners) -> Vec<(Pos2, Vec2)> {
+    let ends = [
+        (rect.left_top(), vec2(-1.0, -1.0)),
+        (rect.right_top(), vec2(1.0, -1.0)),
+        (rect.right_bottom(), vec2(1.0, 1.0)),
+        (rect.left_bottom(), vec2(-1.0, 1.0)),
+    ];
+    let mut out = Vec::with_capacity(80);
+    for (i, ((tip, to), radius)) in ends.into_iter().zip(corners).enumerate() {
+        let c = Corner::new(rect.size(), radius);
+        let middle = tip - to * vec2(c.x, c.y);
+        let steps = if radius > 0.0 {
+            ((c.x + c.y) / 3.6) as usize
+        } else {
+            0
+        };
+        let steps = steps.clamp(usize::from(radius > 0.0) * 6, 24);
         for s in 0..=steps {
-            let quarter = std::f32::consts::FRAC_PI_2;
-            let a = std::f32::consts::PI + quarter * (i as f32 + s as f32 / steps as f32);
-            let n = vec2(a.cos(), a.sin());
-            out.push((pos2(cx, cy) + n * r, n));
+            let k = s as f32 / steps.max(1) as f32;
+            // Every second corner runs the other way round.
+            let (q, n) = c.at(if i % 2 == 0 { k } else { 1.0 - k });
+            out.push((middle + q * to, n * to));
         }
     }
     out
+}
+
+/// Fills an outline with colours that depend on the place. `heart` has to see all of it.
+fn fan(p: &Painter, ring: &[(Pos2, Vec2)], heart: Pos2, at: impl Fn(Pos2) -> Color32) {
+    p.add(fanned(p, ring, heart, at));
+}
+
+fn fanned(p: &Painter, ring: &[(Pos2, Vec2)], heart: Pos2, at: impl Fn(Pos2) -> Color32) -> Shape {
+    let soft = 0.5 / p.pixels_per_point();
+    let n = ring.len() as u32;
+    let mut mesh = Mesh::default();
+    mesh.colored_vertex(heart, at(heart));
+    for (q, normal) in ring {
+        mesh.colored_vertex(*q - *normal * soft, at(*q));
+        mesh.colored_vertex(*q + *normal * soft, Color32::TRANSPARENT);
+    }
+    for i in 0..n {
+        let (a, b) = (1 + 2 * i, 1 + 2 * ((i + 1) % n));
+        mesh.add_triangle(0, a, b);
+        mesh.add_triangle(a, a + 1, b);
+        mesh.add_triangle(a + 1, b, b + 1);
+    }
+    Shape::mesh(mesh)
+}
+
+/// A line of this width along the inside of an outline.
+fn band(p: &Painter, ring: &[(Pos2, Vec2)], width: f32, at: impl Fn(Pos2) -> Color32) -> Shape {
+    let soft = 0.5 / p.pixels_per_point();
+    let n = ring.len() as u32;
+    let mut mesh = Mesh::default();
+    for (q, normal) in ring {
+        let c = at(*q);
+        for (depth, c) in [
+            (-soft, Color32::TRANSPARENT),
+            (soft, c),
+            (width - soft, c),
+            (width + soft, Color32::TRANSPARENT),
+        ] {
+            mesh.colored_vertex(*q - *normal * depth, c);
+        }
+    }
+    for i in 0..n {
+        for k in 0..3 {
+            let (a, b) = (4 * i + k, 4 * ((i + 1) % n) + k);
+            mesh.add_triangle(a, a + 1, b);
+            mesh.add_triangle(a + 1, b, b + 1);
+        }
+    }
+    Shape::mesh(mesh)
+}
+
+/// Below this the eye can't tell one kind of corner from another.
+const TINY: f32 = 3.5;
+
+/// Fills a rectangle with round corners.
+pub fn round(p: &Painter, rect: Rect, radius: f32, c: Color32) {
+    if c != Color32::TRANSPARENT {
+        p.add(rounded(p, rect, radius, c));
+    }
+}
+
+/// The same as a shape, for a place that was kept free.
+pub fn rounded(p: &Painter, rect: Rect, radius: f32, c: Color32) -> Shape {
+    if radius < TINY {
+        return Shape::rect_filled(rect, radius, c);
+    }
+    fanned(p, &outline(rect, radius), rect.center(), |_| c)
+}
+
+/// The same with its own radius for each corner.
+pub fn round_each(p: &Painter, rect: Rect, corners: Corners, c: Color32) {
+    p.add(rounded_each(p, rect, corners, c));
+}
+
+pub fn rounded_each(p: &Painter, rect: Rect, corners: Corners, c: Color32) -> Shape {
+    if corners.iter().all(|r| *r < TINY) {
+        return Shape::rect_filled(rect, 0.0, c);
+    }
+    fanned(p, &outline_of(rect, corners), rect.center(), |_| c)
+}
+
+/// Draws a line along the inside of a rectangle with round corners.
+pub fn ring(p: &Painter, rect: Rect, radius: f32, line: Stroke) {
+    p.add(ringed(p, rect, radius, line));
+}
+
+/// The same with its own radius for each corner.
+pub fn ring_each(p: &Painter, rect: Rect, corners: Corners, line: Stroke) {
+    p.add(band(p, &outline_of(rect, corners), line.width, |_| {
+        line.color
+    }));
+}
+
+pub fn ringed(p: &Painter, rect: Rect, radius: f32, line: Stroke) -> Shape {
+    if radius < TINY {
+        return Shape::rect_stroke(rect, radius, line, egui::StrokeKind::Inside);
+    }
+    band(p, &outline(rect, radius), line.width, |_| line.color)
 }
 
 /// The outline of a convex shape given clockwise, with its corners rounded.
@@ -828,21 +998,7 @@ pub fn gradient_shape(p: &Painter, ring: &[(Pos2, Vec2)], colors: [Color32; 2], 
         let d = (q - rect.center()).dot(dir) / reach.max(0.1);
         lerp(colors[0], colors[1], (d + 1.0) / 2.0)
     };
-    let soft = 0.5 / p.pixels_per_point();
-    let n = ring.len() as u32;
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(rect.center(), at(rect.center()));
-    for (q, normal) in ring {
-        mesh.colored_vertex(*q - *normal * soft, at(*q));
-        mesh.colored_vertex(*q + *normal * soft, Color32::TRANSPARENT);
-    }
-    for i in 0..n {
-        let (a, b) = (1 + 2 * i, 1 + 2 * ((i + 1) % n));
-        mesh.add_triangle(0, a, b);
-        mesh.add_triangle(a, a + 1, b);
-        mesh.add_triangle(a + 1, b, b + 1);
-    }
-    p.add(Shape::mesh(mesh));
+    fan(p, ring, rect.center(), at);
 }
 
 pub fn accent_colors(t: &Theme) -> [Color32; 2] {
@@ -981,12 +1137,7 @@ mod tests {
                 let solid = painted(t, g, true);
                 assert_eq!(solid.a(), 255, "{} {g:?}", t.name);
                 let below = Rgb(solid.r(), solid.g(), solid.b());
-                let fg = if g == Glass::Rail {
-                    continue;
-                } else {
-                    t.fg_muted
-                };
-                assert!(fg.contrast(below) >= 3.0, "{} {g:?}", t.name);
+                assert!(t.fg_muted.contrast(below) >= 3.0, "{} {g:?}", t.name);
             }
         }
     }
@@ -1031,9 +1182,9 @@ mod tests {
         }
     }
 
-    /// The rail is dark in every theme and may lie on anything.
+    /// The names on the rail are small, and it may lie on anything.
     #[test]
-    fn the_rail_and_the_orb_show_their_icons() {
+    fn the_rail_and_the_lens_show_their_names() {
         let rgb = |c: Color32| Rgb(c.r(), c.g(), c.b());
         for t in THEMES.iter().filter(|t| t.liquid) {
             let r = rail(t);
@@ -1043,8 +1194,6 @@ mod tests {
                 let k = rgb(r.icon).contrast(over(rgb(r.body), tint, room));
                 assert!(k >= 4.5, "{} over {below:?}: {k:.2}", t.name);
             }
-            let k = rgb(r.deep).contrast(rgb(orb_colors(t)[1]));
-            assert!(k >= 3.0, "{} orb: {k:.2}", t.name);
             for c in thin_colors(t) {
                 for g in [Glass::Side, Glass::Dialog] {
                     let base = tinted(t, g, over(t.glows[1].color, WALL, t.bg_app));
@@ -1054,6 +1203,20 @@ mod tests {
             }
             let k = rgb(on_solid(t)).contrast(t.fg_primary);
             assert!(k >= 7.0, "{} solid: {k:.2}", t.name);
+        }
+        for t in THEMES {
+            let l = lens_colors(t);
+            // The icon stands in the upper half of the lens, its name in the lower one.
+            for (y, floor) in [
+                (0.12, 3.0),
+                (0.34, 3.0),
+                (0.50, 4.0),
+                (0.74, 4.5),
+                (0.90, 4.5),
+            ] {
+                let k = rgb(l.ink).contrast(rgb(l.at(y)));
+                assert!(k >= floor, "{} lens at {y}: {k:.2}", t.name);
+            }
         }
     }
 

@@ -21,7 +21,7 @@ macOS warn about every unsigned program, whatever is in it.
 To make sure that a download is the published one, compare it with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\notepad-super-plus-2.0.0-windows-x64-setup.exe
+Get-FileHash .\notepad-super-plus-2.1.0-windows-x64-setup.exe
 ```
 
 ```sh
@@ -56,14 +56,14 @@ Settings are in `~/Library/Application Support/app.notepadsuperplus`.
 ## Linux
 
 ```sh
-sudo apt install ./notepad-super-plus_2.0.0_amd64.deb
+sudo apt install ./notepad-super-plus_2.1.0_amd64.deb
 ```
 
 or, without root, with the archive:
 
 ```sh
-tar xf notepad-super-plus-2.0.0-linux-x86_64.tar.gz
-cd notepad-super-plus-2.0.0-linux-x86_64
+tar xf notepad-super-plus-2.1.0-linux-x86_64.tar.gz
+cd notepad-super-plus-2.1.0-linux-x86_64
 ./install.sh             # to ~/.local
 ./install.sh --remove    # and away again
 ```

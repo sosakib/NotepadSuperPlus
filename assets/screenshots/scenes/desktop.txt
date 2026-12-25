@@ -1,0 +1,13 @@
+// With NSP_DESKTOP=on, so that a picture can be laid below the window.
+open weather.py
+open Itinerary.md
+wait 40
+view split
+wait 60
+say Opened ~/Night train/Itinerary.md
+theme liquid-glass
+wait 30
+take desktop
+theme liquid-glass-light
+wait 30
+take desktop-light

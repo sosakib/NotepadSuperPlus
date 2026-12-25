@@ -1,36 +1,38 @@
-# Notepad Super Plus 2.0.0
+# Notepad Super Plus 2.1.0
 
-**A new program with a new look, for Windows, macOS and Linux.** MIT licensed.
+**A new finish for the whole interface, on Windows, macOS and Linux.** MIT licensed.
 
-Version 1 was a web page in a window. Version 2 is written in Rust from top to bottom and draws
-its own interface. It starts sooner, uses a little less memory, and stays quick in files of a
-hundred megabytes. [What was measured](https://github.com/sosakib/NotepadSuperPlus/blob/main/docs/22_Rust_Rewrite.md#measured)
-
-![The app as dark glass over an evening sky](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/desktop.webp)
+![The app as dark glass over warm, flowing colours](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/desktop.webp)
 
 ## New
 
-**Liquid glass.** Six themes made of real glass, which blurs and bends what lies below it. On
-Windows 11, macOS and KDE your desktop shines through the window. Pick one with the palette button
-at the lower left.
+**A side menu that follows your hand.** A lens of lit glass marks where you are, leans towards your
+pointer and slides to the next place. The names now stand below the icons. If you would rather have a
+ball that bounces, a wave of light or a spotlight, pick one of six in *Settings → Side menu*.
 
-**Twelve themes that glow,** eight dark and four light. The ten themes of version 1 are still there.
+![The side menu in its six ways](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/menus.webp)
 
-![One window in twelve themes](https://github.com/sosakib/NotepadSuperPlus/raw/v2.0.0/assets/screenshots/one-window.webp)
+**Corners without a kink.** They bend gradually, like those of a phone, everywhere in the app. On
+glass you can see it: light runs round them in one go.
 
-**The icons.** A new logo, and an icon for each of about ninety file types with its ending on it,
-so `.md`, `.txt` and `.rs` can be told apart at a glance. In the app and in your file manager.
+**Light that splits.** The rim of the glass breaks light into its colours, a little in *Liquid Glass*
+and all the way in the new theme *Prism*.
 
-**Any file, a few letters away.** Press `Ctrl+P`, or `⌘P` on a Mac.
+**Two new themes.** *Lagoon* is deep teal with a mint glow, *Prism* is black glass. That makes thirty.
 
-**macOS and Linux.** With the same features as on Windows.
+| Lagoon | Prism |
+|---|---|
+| ![The app in the theme Lagoon](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/themes/lagoon.webp) | ![The app in the theme Prism](https://github.com/sosakib/NotepadSuperPlus/raw/v2.1.0/assets/screenshots/themes/prism.webp) |
 
-**Your text is safer.** Unsaved text survives a crash. Saving never leaves half a file behind.
+**Smoother everywhere.** The marker on tabs, on the view switch and behind the rows of menus slides
+instead of jumping. *Reduce motion* turns all of it off.
 
-## Updating from version 1
+## Updating
 
-Run the setup program. It takes the place of version 1 and keeps your settings, recent files and
-open tabs. If you installed the MSI, remove it first in *Settings → Apps*.
+Install it over the old version. Settings, recent files and open tabs are kept.
+
+If your theme is *Match the system*, you will now see *Liquid Glass* or *Liquid Glass Light*. To get
+the old look back, pick *Miami Sunset* or *Daybreak* with the *Theme* button at the lower left.
 
 ## Good to know
 
@@ -40,7 +42,6 @@ open tabs. If you installed the MSI, remove it first in *Settings → Apps*.
 | **Glass needs a graphics card** | Without one the same look is painted, without blur |
 | **No math, no Mermaid, no PDF export** | They aren't written yet |
 | **Right to left text** | The editor shows it letter by letter. The preview shows it correctly |
-| **There is no MSI any more** | `…-setup.exe /S` installs without questions |
 
 ## Which file
 

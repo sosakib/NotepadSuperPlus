@@ -23,12 +23,15 @@ mod motion;
 mod paint;
 mod palette;
 mod preview;
+mod rail;
 mod sidebar;
 mod status;
 mod style;
 mod welcome;
 mod widgets;
 
+#[cfg(all(test, any(windows, target_os = "macos")))]
+mod pictures;
 #[cfg(test)]
 mod tests;
 

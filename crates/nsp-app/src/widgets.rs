@@ -5,8 +5,8 @@ use crate::paint::{self, Glass};
 use crate::style::{self, color, step, ui_font};
 use eframe::egui::{
     self, Align, Align2, Color32, CursorIcon, Frame, Galley, Id, Margin, Painter, Popup, Rect,
-    Response, Role, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, Vec2, WidgetInfo, pos2,
-    text::LayoutJob, vec2,
+    Response, Role, Sense, Shape, Stroke, TextEdit, Ui, Vec2, WidgetInfo, pos2, text::LayoutJob,
+    vec2,
 };
 use nsp_core::commands::Chord;
 use nsp_core::theme::Theme;
@@ -71,8 +71,7 @@ pub fn take_focus(r: &Response, wanted: &mut bool) -> bool {
 pub fn focus_ring(ui: &Ui, r: &Response, rect: Rect, radius: f32, t: &Theme) {
     if r.has_focus() {
         let s = Stroke::new(2.0, color(t.accent));
-        ui.painter()
-            .rect_stroke(rect.expand(1.0), radius + 1.0, s, StrokeKind::Outside);
+        paint::ring(ui.painter(), rect.expand(3.0), radius + 3.0, s);
     }
 }
 
@@ -119,7 +118,7 @@ pub fn button_of(
     // Comes a little closer when it is pointed at, and gives way under the finger.
     let press = ui.ctx().animate_bool(r.id.with("press"), down);
     let body = rect
-        .shrink2(rect.size() * 0.015 * press)
+        .shrink2(vec2(1.6, 1.0) * press)
         .translate(vec2(0.0, -hot));
     let round = body.height() / 2.0;
     let p = ui.painter();
@@ -129,6 +128,7 @@ pub fn button_of(
             paint::float_shadow(p, body, round, t, 0.42 + hot * 0.16);
         }
         paint::solid(p, body, round, t, hot);
+        paint::glow(p, body, round, t, if t.liquid { 0.0 } else { hot });
     } else {
         paint::control(p, body, round, t, hot);
     }
@@ -161,9 +161,9 @@ pub fn icon_at(ui: &Ui, t: &Theme, rect: Rect, id: Id, c: char, label: &str, on:
     let body = rect.shrink(rect.width() * 0.03 * press);
     let round = body.height() / 2.0;
     if on {
-        p.rect_filled(body, round, paint::lift(t, 0.8));
+        paint::round(p, body, round, paint::lift(t, 0.8));
     }
-    p.rect_filled(body, round, paint::lift(t, hot * 0.7 + press * 0.3));
+    paint::round(p, body, round, paint::lift(t, hot * 0.7 + press * 0.3));
     let fg = if on {
         color(t.accent)
     } else {
@@ -175,11 +175,26 @@ pub fn icon_at(ui: &Ui, t: &Theme, rect: Rect, id: Id, c: char, label: &str, on:
 }
 
 /// A name tag beside something that shows only an icon. It is there at once, because in a row
-/// of icons one looks for a name and does not want to wait for it.
-pub fn tip_beside(ui: &Ui, r: &Response, t: &Theme, label: &str, chord: Option<Chord>) {
+/// of icons one looks for a name and does not want to wait for it. Where the name can already be
+/// read, the tag only adds the shortcut, so it `waits`.
+pub fn tip_beside(
+    ui: &Ui,
+    r: &Response,
+    t: &Theme,
+    label: &str,
+    chord: Option<Chord>,
+    waits: bool,
+) {
     let ctx = ui.ctx();
     let id = r.id.with("tip");
-    let k = motion::toward(ctx, id, r.hovered() || r.has_focus(), motion::QUICK);
+    let wanted = r.hovered() || r.has_focus();
+    let k = if waits {
+        let calm = motion::calm(ctx);
+        let since = ctx.animate_bool_with_time(id, wanted, if calm { 0.0 } else { 0.7 });
+        ((since - 0.78) / 0.22).clamp(0.0, 1.0)
+    } else {
+        motion::toward(ctx, id, wanted, motion::QUICK)
+    };
     if k <= 0.0 {
         return;
     }
@@ -203,7 +218,7 @@ pub fn tip_beside(ui: &Ui, r: &Response, t: &Theme, label: &str, chord: Option<C
     );
     let tag = Rect::from_min_size(at, vec2(w, 30.0));
     paint::float_shadow(&p, tag, step::CONTROL, t, 0.5);
-    p.rect_filled(tag, step::CONTROL, deep);
+    paint::round(&p, tag, step::CONTROL, deep);
     if t.dark {
         paint::rim(&p, tag, step::CONTROL, t, 0.8);
     }
@@ -226,13 +241,8 @@ pub fn keys_at(p: &Painter, t: &Theme, right: f32, y: f32, chord: Chord) -> f32 
         let g = p.layout_no_wrap(part.clone(), ui_font(step::TINY), color(t.fg_secondary));
         let w = (g.size().x + 12.0).max(22.0);
         let cap = Rect::from_min_size(pos2(x - w, y - 10.0), vec2(w, 20.0));
-        p.rect(
-            cap,
-            step::CHIP,
-            paint::lift(t, 0.55),
-            Stroke::new(1.0, paint::edge(t)),
-            StrokeKind::Inside,
-        );
+        paint::round(p, cap, step::CHIP, paint::lift(t, 0.55));
+        paint::ring(p, cap, step::CHIP, Stroke::new(1.0, paint::edge(t)));
         p.galley(cap.center() - g.size() / 2.0, g, Color32::PLACEHOLDER);
         x -= w + 4.0;
     }
@@ -246,25 +256,28 @@ pub fn toggle(ui: &mut Ui, t: &Theme, on: &mut bool, label: &str) -> Response {
         r.mark_changed();
     }
     r.widget_info(|| WidgetInfo::selected(Role::Switch, true, *on, label));
-    let k = ui.ctx().animate_bool(r.id, *on);
+    let to = f32::from(u8::from(*on));
+    let (k, speed) = motion::spring(ui.ctx(), r.id, to * 18.0, motion::LENS, true);
+    let k = k / 18.0;
+    let hot = ui.ctx().animate_bool(r.id.with("hot"), r.hovered());
     let p = ui.painter();
-    p.rect(
-        rect,
-        11.0,
-        paint::lift(t, 0.8),
-        Stroke::new(1.0, color(t.border_strong)),
-        StrokeKind::Inside,
-    );
-    if k > 0.0 {
-        let c = paint::accent_colors(t).map(|c| c.gamma_multiply(k));
-        paint::gradient(p, rect, 11.0, c, vec2(1.0, 0.3));
-    }
+    let line = Stroke::new(1.0, color(t.border_strong));
+    paint::round(p, rect, 11.0, paint::lift(t, 0.8 + 0.4 * hot));
+    paint::ring(p, rect, 11.0, line);
+    paint::lens(p, rect, 11.0, t, k.clamp(0.0, 1.0), 0.0);
+    // The knob stretches on its way, like a drop between two places.
+    let long = 15.0 + (speed.abs() / 26.0).min(7.0);
     let knob = pos2(
         egui::lerp(rect.left() + 11.0..=rect.right() - 11.0, k),
         rect.center().y,
     );
-    let knob_color = style::mix(t.fg_secondary, t.gradient_fg, k);
-    p.circle_filled(knob, 7.5, knob_color);
+    let knob = Rect::from_center_size(knob, vec2(long, 15.0));
+    let knob = knob.translate(vec2(
+        (rect.left() + 3.5 - knob.left()).max(0.0) + (rect.right() - 3.5 - knob.right()).min(0.0),
+        0.0,
+    ));
+    let ink = color(t.fg_secondary).lerp_to_gamma(paint::lens_colors(t).ink, k.clamp(0.0, 1.0));
+    paint::round(p, knob, 7.5, ink);
     focus_ring(ui, &r, rect, 11.0, t);
     r.on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -304,16 +317,13 @@ pub fn field_with(
         (true, false) => Color32::from_white_alpha(170),
         _ => color(t.bg_app).gamma_multiply(if t.glass { 0.6 } else { 1.0 }),
     };
-    let frame = Frame::new()
-        .fill(fill)
-        .stroke(Stroke::new(1.0, line))
-        .corner_radius(16)
-        .inner_margin(Margin {
-            left: 13,
-            right: 13 + tail as i8,
-            top: 7,
-            bottom: 7,
-        });
+    let frame = Frame::new().inner_margin(Margin {
+        left: 14,
+        right: 14 + tail as i8,
+        top: 8,
+        bottom: 8,
+    });
+    let below = ui.painter().add(Shape::Noop);
     let r = TextEdit::singleline(text)
         .id(id)
         .hint_text(egui::RichText::new(hint).color(color(t.fg_muted)))
@@ -324,6 +334,14 @@ pub fn field_with(
         .show(ui)
         .response
         .response;
+    let p = ui.painter();
+    let round = r.rect.height() / 2.0;
+    let line = Stroke::new(if focused { 1.5 } else { 1.0 }, line);
+    let shell = [
+        paint::rounded(p, r.rect, round, fill),
+        paint::ringed(p, r.rect, round, line),
+    ];
+    p.set(below, Shape::Vec(shell.into()));
     r.widget_info(|| {
         let mut i = WidgetInfo::text_edit(true, "", text.as_str(), hint);
         i.label = Some(hint.trim_end_matches('…').to_owned());
@@ -349,6 +367,46 @@ pub fn on_glass<R>(
     r.inner
 }
 
+/// The light behind the row one points at. It slides from row to row instead of jumping, so the
+/// eye keeps hold of it. Its place in the painting order is below the rows, which are only
+/// known after it was made.
+pub struct Glide {
+    slot: egui::layers::ShapeIdx,
+    id: Id,
+}
+
+impl Glide {
+    pub fn new(ui: &Ui, id: Id) -> Self {
+        Self {
+            slot: ui.painter().add(Shape::Noop),
+            id,
+        }
+    }
+
+    /// Paints it at `to`, or lets it fade where it was.
+    pub fn finish(self, ui: &Ui, t: &Theme, to: Option<(Rect, Rect)>, radius: f32, strength: f32) {
+        let ctx = ui.ctx();
+        let k = motion::toward(ctx, self.id.with("shown"), to.is_some(), motion::QUICK);
+        let kept = self.id.with("last");
+        let Some((to, clip)) = to.or_else(|| ctx.data(|d| d.get_temp(kept))) else {
+            return;
+        };
+        ctx.data_mut(|d| d.insert_temp(kept, (to, clip)));
+        let seen = k > 0.05;
+        let r = motion::slide(ctx, self.id.with("at"), to, motion::ROW, seen);
+        let p = ui.painter().with_clip_rect(clip);
+        p.set(
+            self.slot,
+            paint::rounded(&p, r, radius, paint::lift(t, strength * k)),
+        );
+    }
+}
+
+/// Where the row of a menu that wants the light says so, in the frame that is being drawn.
+fn wanted() -> Id {
+    Id::unique("row that wants the light")
+}
+
 /// Shows a menu that glides away from what was clicked.
 pub fn menu<R>(popup: Popup<'_>, t: &Theme, f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let side = popup.get_best_align();
@@ -363,7 +421,14 @@ pub fn menu<R>(popup: Popup<'_>, t: &Theme, f: impl FnOnce(&mut Ui) -> R) -> Opt
         motion::glide_in(ui, from);
         on_glass(ui, t, Glass::Menu, step::CARD, 6, |ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
-            f(ui)
+            let glide = Glide::new(ui, ui.layer_id().id.with("glide"));
+            let key = wanted();
+            let none: Option<(Rect, Rect)> = None;
+            ui.data_mut(|d| d.insert_temp(key, none));
+            let r = f(ui);
+            let to = ui.data_mut(|d| d.remove_temp::<Option<(Rect, Rect)>>(key));
+            glide.finish(ui, t, to.flatten(), step::CONTROL, 0.6);
+            r
         })
     });
     r.map(|r| r.inner)
@@ -468,9 +533,21 @@ impl<'a> Row<'a> {
         let (rect, r) = ui.allocate_exact_size(size, Sense::click());
         r.widget_info(|| WidgetInfo::selected(Role::MenuItem, true, self.on, self.text));
         let p = ui.painter();
-        if r.hovered() || r.has_focus() || self.on {
-            let k = if self.on { 0.85 } else { 0.6 };
-            p.rect_filled(rect, step::CONTROL, paint::lift(t, k));
+        if self.on {
+            paint::round(p, rect, step::CONTROL, paint::lift(t, 0.85));
+        } else if r.hovered() || r.has_focus() {
+            // In a menu one light serves all rows. Elsewhere each row has its own.
+            let key = wanted();
+            let shared = ui.data_mut(|d| {
+                let slot = d.get_temp::<Option<(Rect, Rect)>>(key);
+                if slot.is_some() {
+                    d.insert_temp(key, Some((rect, ui.clip_rect())));
+                }
+                slot.is_some()
+            });
+            if !shared {
+                paint::round(p, rect, step::CONTROL, paint::lift(t, 0.6));
+            }
         }
         let y = rect.center().y;
         let mut x = rect.left() + 10.0;
