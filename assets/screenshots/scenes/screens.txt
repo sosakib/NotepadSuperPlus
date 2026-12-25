@@ -1,0 +1,80 @@
+// The pictures of the README, one after the other.
+theme liquid-glass-light
+open ridge.rs
+open cabins.json
+open Packing list.txt
+open weather.py
+open Itinerary.md
+wait 40
+view source
+wait 60
+say Opened ~/Night train/Itinerary.md
+
+theme lagoon
+key cmd+H
+wait 10
+type the
+wait 60
+take find
+key Escape
+key Home
+wait 20
+
+theme liquid-glass
+key cmd+shift+F
+wait 10
+type cabin
+wait 90
+over Outline
+away
+wait 40
+take search
+
+theme prism
+view preview
+click Outline
+away
+wait 60
+take outline
+click Explorer
+away
+
+theme rose-quartz
+wait 40
+view split
+key cmd+shift+P
+wait 30
+take palette
+key Escape
+
+theme liquid-glass-light
+key cmd+Comma
+wait 40
+take settings
+key Escape
+
+theme claret-night
+click Export document
+away
+wait 40
+take export
+key Escape
+
+theme tide
+click weather.py#1
+away
+wait 40
+view source
+wait 60
+say Opened ~/Night train/weather.py
+take code
+
+theme claret
+key cmd+W
+key cmd+W
+key cmd+W
+key cmd+W
+key cmd+W
+wait 60
+say Ready
+take welcome

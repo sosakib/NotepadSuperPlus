@@ -6,7 +6,7 @@ use crate::filetype;
 use crate::icons;
 use crate::paint;
 use crate::style::{color, step, ui_font};
-use crate::widgets::{self, caption, elided, focus_ring, keys_at, line_at};
+use crate::widgets::{self, Glide, caption, elided, focus_ring, keys_at, line_at};
 use eframe::egui::{
     self, Id, Key, Margin, Modifiers, Rect, Role, ScrollArea, Sense, Stroke, Ui, UiBuilder,
     WidgetInfo, pos2, vec2,
@@ -166,6 +166,8 @@ impl NspApp {
                 }
                 ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
                     let mut before = None;
+                    let glide = Glide::new(ui, Id::unique("palette row"));
+                    let mut chosen = None;
                     for (i, hit) in p.found.iter().enumerate() {
                         let file = matches!(hit, Hit::File(_));
                         if p.files && before != Some(file) {
@@ -179,6 +181,9 @@ impl NspApp {
                             before = Some(file);
                         }
                         let resp = self.palette_row(ui, hit, i == p.at, p.files);
+                        if i == p.at {
+                            chosen = Some((resp.rect, ui.clip_rect()));
+                        }
                         if i == p.at && moved {
                             resp.scroll_to_me(None);
                         }
@@ -189,6 +194,7 @@ impl NspApp {
                             run = Some(hit.clone());
                         }
                     }
+                    glide.finish(ui, t, chosen, step::CONTROL + 2.0, 0.85);
                 });
             });
         });
@@ -239,9 +245,6 @@ impl NspApp {
         let size = vec2(ui.available_width(), step::TALL);
         let (r, resp) = ui.allocate_exact_size(size, Sense::click());
         let p = ui.painter();
-        if on {
-            p.rect_filled(r, step::CONTROL + 2.0, paint::lift(t, 0.85));
-        }
         let y = r.center().y;
         let mut right = r.right() - 10.0;
         let (muted, fg) = (color(t.fg_muted), color(t.fg_primary));

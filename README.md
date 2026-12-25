@@ -19,7 +19,7 @@ Native on Windows, macOS and Linux. No accounts, no telemetry, no network.
 [What's new](CHANGELOG.md) ·
 [Contribute](CONTRIBUTING.md)
 
-<img src="assets/screenshots/desktop.webp" alt="The app as dark glass over an evening sky with hills, which shine through its panels. A travel plan in Markdown on the left, its preview on the right" width="900">
+<img src="assets/screenshots/desktop.webp" alt="The app as dark glass over warm, flowing colours, which shine through its panels. A travel plan in Markdown on the left, its preview on the right" width="900">
 
 </div>
 
@@ -46,6 +46,12 @@ is a pleasure to look at.
 - Any file of the folder a few letters away (`Ctrl+P`), and every command as well (`Ctrl+Shift+P`)
 - An outline of the document
 - Open tabs, places and the folder come back at the next start
+
+**Looking good**
+
+- Thirty themes, eight of them of real glass that bends the light behind it
+- Corners that bend gradually, like those of a phone
+- A side menu with a lens that follows your pointer, and five other ways if you like one better
 
 **Looking after your files**
 
@@ -77,16 +83,23 @@ On a Mac, use `⌘` instead of `Ctrl`.
 <td width="50%"><a href="assets/screenshots/palette.webp"><img src="assets/screenshots/palette.webp" alt="A list of commands with their shortcuts"></a><br><b>Command palette</b><br><sub>Every command, a few letters away</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="assets/screenshots/settings.webp"><img src="assets/screenshots/settings.webp" alt="The settings, with a small picture of each theme"></a><br><b>Settings</b><br><sub>Themes, fonts and shortcuts. Saved as you go</sub></td>
+<td width="50%"><a href="assets/screenshots/settings.webp"><img src="assets/screenshots/settings.webp" alt="The settings, with a small picture of each theme"></a><br><b>Settings</b><br><sub>Themes, side menu, fonts and shortcuts. Saved as you go</sub></td>
 <td width="50%"><a href="assets/screenshots/export.webp"><img src="assets/screenshots/export.webp" alt="Three choices: web page, Markdown, plain text"></a><br><b>Export</b><br><sub>A web page in a single file</sub></td>
 </tr>
 </table>
 
+## The side menu
+
+It shows where you are, and you choose how: *Settings → Side menu*. All of them stand still with
+*Reduce motion*, and the names can be switched off.
+
+<img src="assets/screenshots/menus.webp" alt="The side menu six times: with a lens, a brighter lens, a ball, a line of light with a bulge, a lamp, and a button that sits in the edge" width="900">
+
 ## Themes
 
-There are 28: six of liquid glass, twelve that glow, and the ten calm classics of version 1. The
+There are 30: eight of liquid glass, twelve that glow, and the ten calm classics of version 1. The
 contrast of every one is measured by a test. *Match the system* follows the light and dark setting
-of your computer. Click a picture to see it in full size.
+of your computer with *Liquid Glass* and *Liquid Glass Light*. Click a picture to see it in full size.
 
 ### Liquid glass
 
@@ -105,11 +118,15 @@ card, or with *Reduce transparency*, the same look is painted in solid colours.
 <td width="33%"><a href="assets/screenshots/themes/tide.webp"><img src="assets/screenshots/themes/tide.webp" alt="The app in the theme Tide"></a><br><b>Tide</b><br><sub>Sea glass by a bright window</sub></td>
 <td width="33%"><a href="assets/screenshots/themes/dusk.webp"><img src="assets/screenshots/themes/dusk.webp" alt="The app in the theme Dusk"></a><br><b>Dusk</b><br><sub>Deep blue glass for late hours</sub></td>
 </tr>
+<tr>
+<td width="33%"><a href="assets/screenshots/themes/lagoon.webp"><img src="assets/screenshots/themes/lagoon.webp" alt="The app in the theme Lagoon"></a><br><b>Lagoon</b><br><sub>Deep teal glass with a mint glow</sub></td>
+<td width="33%"><a href="assets/screenshots/themes/prism.webp"><img src="assets/screenshots/themes/prism.webp" alt="The app in the theme Prism"></a><br><b>Prism</b><br><sub>Black glass that splits white light into its colours</sub></td>
+</tr>
 </table>
 
 <div align="center">
-<a href="assets/screenshots/desktop-light.webp"><img src="assets/screenshots/desktop-light.webp" alt="Liquid Glass Light over the same evening sky. The panels are bright and frosted, and the colours of the sky come through" width="900"></a>
-<br><sub>Liquid Glass Light over a sunset</sub>
+<a href="assets/screenshots/desktop-light.webp"><img src="assets/screenshots/desktop-light.webp" alt="Liquid Glass Light over soft waves of pink and blue. The panels are bright and frosted, and the colours come through" width="900"></a>
+<br><sub>Liquid Glass Light</sub>
 </div>
 
 ### Glow

@@ -8,7 +8,7 @@ use crate::editor::scrollbar;
 use crate::icons;
 use crate::images::{Images, Picture, local_path};
 use crate::paint::{self, Glass, fill};
-use crate::style::{self, color, text_format, ui_font};
+use crate::style::{self, color, step::CONTROL, text_format, ui_font};
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Galley, Id, Label, Layout, Margin, Pos2, Rect,
     Response, Role, Sense, Shape, Stroke, TextFormat, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
@@ -577,15 +577,14 @@ impl Preview {
             },
             |ui| f(self, ui, cx),
         );
-        let radius = 8.0;
-        let fill = egui::epaint::RectShape::new(
-            r,
-            radius,
-            fill(t, Glass::Card),
-            Stroke::new(1.0, paint::edge(t)),
-            egui::StrokeKind::Inside,
-        );
-        ui.painter().set(back, fill);
+        let radius = CONTROL;
+        let p = ui.painter();
+        let line = Stroke::new(1.0, paint::edge(t));
+        let shell = [
+            paint::rounded(p, r, radius, fill(t, Glass::Card)),
+            paint::ringed(p, r, radius, line),
+        ];
+        p.set(back, Shape::Vec(shell.into()));
         // Cut from the same rounded shape, so the bar follows the corner.
         let strip = Rect::from_min_size(r.min, vec2(4.0, r.height()));
         let p = ui.painter().with_clip_rect(strip.intersect(ui.clip_rect()));
@@ -941,13 +940,19 @@ impl Preview {
                         let row = Rect::from_min_size(at, vec2(total, h));
                         ui.allocate_rect(row, Sense::hover());
                         self.nested.insert(key, h);
-                        if r.header {
-                            let f = paint::lift(t, 0.45);
-                            ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
+                        let f = if r.header {
+                            paint::lift(t, 0.45)
                         } else if ri % 2 == 0 {
-                            let f = color(t.bg_hover).gamma_multiply(0.22);
-                            ui.painter().set(tint, Shape::rect_filled(row, 0.0, f));
-                        }
+                            color(t.bg_hover).gamma_multiply(0.22)
+                        } else {
+                            Color32::TRANSPARENT
+                        };
+                        // The first and the last row fit into the corners of the table.
+                        let top = if ri == 0 { CONTROL } else { 0.0 };
+                        let foot = if ri + 1 == rows.len() { CONTROL } else { 0.0 };
+                        let p = ui.painter();
+                        let corners = [top, top, foot, foot];
+                        p.set(tint, paint::rounded_each(p, row, corners, f));
                         if ri > 0 {
                             ui.painter().hline(
                                 row.x_range(),
@@ -963,12 +968,10 @@ impl Preview {
                         x += w;
                         ui.painter().vline(x, all.y_range(), line);
                     }
-                    ui.painter()
-                        .rect_stroke(all, 6.0, line, egui::StrokeKind::Inside);
-                    ui.painter().set(
-                        back,
-                        Shape::rect_filled(all, 6.0, fill(t, Glass::Card).gamma_multiply(0.5)),
-                    );
+                    let p = ui.painter();
+                    paint::ring(p, all, CONTROL, line);
+                    let paper = fill(t, Glass::Card).gamma_multiply(0.5);
+                    p.set(back, paint::rounded(p, all, CONTROL, paper));
                 });
             });
         cx.center = was;
@@ -1088,7 +1091,7 @@ impl Preview {
                         ui.painter().image(*t, r, uv, Color32::WHITE);
                     }
                     None => {
-                        paint::card(ui.painter(), r, 6.0, cx.theme, Glass::Card);
+                        paint::card(ui.painter(), r, CONTROL, cx.theme, Glass::Card);
                         let text = chip_label(alt, src);
                         ui.painter().text(
                             r.center(),

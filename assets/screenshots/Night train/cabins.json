@@ -1,0 +1,7 @@
+{
+  "cabins": [
+    { "name": "Blue door", "beds": 4, "stove": true },
+    { "name": "Harbour loft", "beds": 2, "stove": false },
+    { "name": "Ridge hut", "beds": 8, "stove": true }
+  ]
+}

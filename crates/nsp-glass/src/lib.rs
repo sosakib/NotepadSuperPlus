@@ -9,17 +9,19 @@
 //! no matter how wide the blur is. The bend follows a round bevel: strong at the very edge,
 //! and gone where the pane becomes flat.
 
+mod corner;
 #[cfg(any(windows, target_os = "macos"))]
 mod gpu;
 #[cfg(not(any(windows, target_os = "macos")))]
 mod opengl;
 
+pub use corner::Corner;
 #[cfg(any(windows, target_os = "macos"))]
 pub use gpu::Glass;
 #[cfg(not(any(windows, target_os = "macos")))]
 pub use opengl::Glass;
 
-use egui::{Pos2, Rect};
+use egui::{Pos2, Rect, vec2};
 
 /// How a kind of glass behaves. Lengths are in points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +41,8 @@ pub struct Look {
     pub saturation: f32,
     /// The light along the rim.
     pub shine: f32,
+    /// How far that light splits into its colours, like in a prism. 0 leaves it white.
+    pub prism: f32,
     /// The line around the pane, not premultiplied.
     pub edge: [f32; 4],
     /// The shadow below: how dark, how wide and how far down.
@@ -47,7 +51,7 @@ pub struct Look {
     pub drop: f32,
 }
 
-/// One pane of glass.
+/// One pane of glass. Its corners are those of [`Corner`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pane {
     pub rect: Rect,
@@ -68,7 +72,7 @@ impl Pane {
         } else {
             0.0
         };
-        r.union(r.translate(egui::vec2(0.0, self.look.drop)).expand(by))
+        r.union(r.translate(vec2(0.0, self.look.drop)).expand(by))
             .expand(1.0)
     }
 }
@@ -169,7 +173,7 @@ impl Area {
 }
 
 /// What the shader needs to know about a pane, in pixels. The order matches the shaders.
-type Uniforms = [[f32; 4]; 8];
+type Uniforms = [[f32; 4]; 9];
 
 fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Uniforms {
     let l = &p.look;
@@ -177,6 +181,7 @@ fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Unifo
     let [x, y] = at.at(p.rect.min);
     let (w, h) = (p.rect.width() * k, p.rect.height() * k);
     let radius = (p.radius * k).min(w / 2.0).min(h / 2.0);
+    let corner = Corner::new(vec2(w, h), radius);
     let light = p.pointer.map_or([0.0; 3], |q| {
         let q = at.at(q);
         [q[0], q[1], 1.0]
@@ -197,6 +202,13 @@ fn uniforms(p: &Pane, at: &Placement, window: [u32; 2], room: [u32; 2]) -> Unifo
         [l.shadow, (l.reach * k).max(1.0), l.drop * k, k],
         [light[0], light[1], light[2], window[1] as f32],
         [1.0 / room[0] as f32, 1.0 / room[1] as f32, 0.0, 0.0],
+        // The shader divides by the first two.
+        [
+            corner.x.max(0.01),
+            corner.y.max(0.01),
+            corner.power,
+            l.prism,
+        ],
     ]
 }
 
@@ -224,7 +236,7 @@ fn room_for(window: [u32; 2]) -> [u32; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{pos2, vec2};
+    use egui::pos2;
 
     pub(crate) const LOOK: Look = Look {
         blur: 16.0,
@@ -235,6 +247,7 @@ mod tests {
         clear: 0.5,
         saturation: 1.2,
         shine: 0.5,
+        prism: 0.5,
         edge: [1.0, 1.0, 1.0, 0.1],
         shadow: 0.3,
         reach: 20.0,

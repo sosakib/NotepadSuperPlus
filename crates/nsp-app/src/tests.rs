@@ -635,6 +635,9 @@ fn copying_and_cutting_reach_the_clipboard() {
 fn the_mouse_places_the_caret_and_selects() {
     let (_t, dir) = home();
     let mut a = App::with_file(&dir, "note.txt", "first line\nsecond line\n");
+    // Its text starts at the top. In the liquid themes it starts below the tabs.
+    a.h.state_mut().config.theme = "miami-sunset".into();
+    a.steps(3);
     let pos = |a: &App, dx: f32, row: f32| -> Pos2 {
         let r = a.h.get_by_role(Role::MultilineTextInput).rect();
         r.left_top() + vec2(dx, 11.0 + row * 22.0)
@@ -757,6 +760,36 @@ fn how_quick_is_a_large_file() {
     println!("a key with the preview: {:?}", start.elapsed() / 100);
 }
 
+/// Prints what the processor does for one frame, from the interface to the triangles, while the
+/// pointer wanders over the window. The graphics card comes on top.
+#[test]
+#[ignore = "a measurement, only useful in a release build"]
+fn how_long_is_a_frame() {
+    let (_t, dir) = home();
+    let mut a = folder(&dir);
+    a.cmd(Key::Num3);
+    for theme in ["liquid-glass", "miami-sunset", "nord"] {
+        a.h.state_mut().config.theme = theme.into();
+        a.steps(60);
+        let mut all = Vec::new();
+        for i in 0..600 {
+            let t = i as f32 / 40.0;
+            let at = Pos2::new(590.0 + 580.0 * t.sin(), 380.0 + 370.0 * (t * 1.7).cos());
+            a.h.event(Event::PointerMoved(at));
+            let start = Instant::now();
+            a.h.step();
+            let shapes = a.h.output().shapes.clone();
+            std::hint::black_box(a.h.ctx.tessellate(shapes, 2.0));
+            all.push(start.elapsed());
+        }
+        all.sort();
+        println!(
+            "{theme}: {:?}, slowest of a hundred {:?}",
+            all[300], all[594]
+        );
+    }
+}
+
 /// A folder with a few files in it, open in the explorer.
 fn folder(dir: &Path) -> App {
     let work = dir.join("work");
@@ -842,6 +875,48 @@ fn a_narrow_window_shows_the_explorer_as_a_drawer() {
         a.quit();
         fs::remove_dir_all(dir.join("data")).unwrap();
     }
+}
+
+/// Whether the window stops drawing when nobody touches it. A timer may still wake it now and
+/// then, but whatever moves asks for the very next frame.
+fn rests(a: &mut App) -> bool {
+    a.steps(120);
+    (0..30).any(|_| {
+        a.h.step();
+        let out = &a.h.output().viewport_output[&egui::ViewportId::ROOT];
+        out.repaint_delay > Duration::ZERO
+    })
+}
+
+#[test]
+fn the_side_menu_follows_the_pointer_and_comes_to_rest() {
+    let (_t, dir) = home();
+    let mut a = folder(&dir);
+    a.cmd(Key::Comma);
+    a.click_role(Role::Tab, "Side menu");
+    for s in crate::rail::MenuStyle::ALL {
+        a.click_role(Role::RadioButton, s.name());
+        assert_eq!(a.h.state().config.menu_style, s.id());
+    }
+    a.click_role(Role::Switch, "Names below the icons");
+    assert!(!a.h.state().config.menu_names);
+    a.key(Modifiers::NONE, Key::Escape);
+    // The caret would blink.
+    a.h.state_mut().set_mode(ViewMode::Preview);
+    for theme in ["liquid-glass", "miami-sunset", "nord"] {
+        a.h.state_mut().config.theme = theme.into();
+        for s in crate::rail::MenuStyle::ALL {
+            a.h.state_mut().config.menu_style = s.id().into();
+            a.h.get_by_label("Outline").hover();
+            assert!(rests(&mut a), "{theme} {s:?} hovered");
+            a.h.event(Event::PointerGone);
+            assert!(rests(&mut a), "{theme} {s:?}");
+        }
+    }
+    a.click("Outline");
+    assert_eq!(a.h.state().side.panel, Panel::Outline);
+    a.click_role(Role::Button, "Outline");
+    assert!(!a.h.state().side.is_shown(), "the second press closes it");
 }
 
 #[test]

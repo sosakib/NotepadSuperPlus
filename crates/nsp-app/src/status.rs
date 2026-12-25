@@ -42,7 +42,7 @@ impl NspApp {
                 )
             });
             if click && resp.hovered() {
-                p.rect_filled(b, step::CHIP, paint::lift(t, 0.7));
+                paint::round(&p, b, step::CHIP, paint::lift(t, 0.7));
             }
             line_at(&p, b.left() + 5.0, y, g);
             if click {

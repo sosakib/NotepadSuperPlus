@@ -127,7 +127,8 @@ impl NspApp {
         let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
         let round = b.height() / 2.0;
         if t.liquid {
-            p.rect_filled(b, round, paint::lift(t, 0.4 * hot));
+            paint::round(p, b, round, paint::lift(t, 0.4 * hot));
+            paint::glow(p, b, round, t, hot);
         } else {
             paint::control(p, b, round, t, hot);
         }
@@ -187,7 +188,7 @@ impl NspApp {
         let resp = ui.interact(b, Id::unique("place"), Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Go to file"));
         let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
-        p.rect_filled(b, b.height() / 2.0, paint::lift(t, 0.5 * hot));
+        paint::round(&p, b, b.height() / 2.0, paint::lift(t, 0.5 * hot));
         if full {
             x += line_at(&p, x, y, way);
         }
@@ -240,7 +241,7 @@ impl NspApp {
             } else {
                 paint::lift(t, 0.7 * hot)
             };
-            p.rect_filled(shape, if t.liquid { 14.0 } else { 0.0 }, f);
+            paint::round(p, shape, if t.liquid { 14.0 } else { 0.0 }, f);
             let fg = color(t.fg_secondary);
             let fg = if danger {
                 fg.lerp_to_gamma(Color32::WHITE, hot)
@@ -270,21 +271,36 @@ impl NspApp {
             x += w;
             (m, name, b)
         });
-        // One marker slides to the chosen mode.
+        // One lens slides to the chosen mode. It leans towards another one that is pointed at.
         if let Some((_, _, b)) = places.iter().find(|m| m.0 == shown) {
             let ctx = ui.ctx();
-            let from = motion::follow(ctx, Id::unique("mode from"), b.left(), motion::MENU);
-            let width = motion::follow(ctx, Id::unique("mode width"), b.width(), motion::MENU);
-            let pill = Rect::from_min_size(pos2(from, b.top()), vec2(width, b.height()));
-            paint::halo(p, pill, round - 3.0, t, 0.4);
-            paint::solid(p, pill, round - 3.0, t, 0.0);
+            let mut to = *b;
+            let over = ctx
+                .pointer_hover_pos()
+                .filter(|_| ui.rect_contains_pointer(shell));
+            match over {
+                Some(q) if q.x < b.left() => to.min.x -= 7.0,
+                Some(q) if q.x > b.right() => to.max.x += 7.0,
+                _ => {}
+            }
+            let to = to.translate(-shell.min.to_vec2());
+            let pill = motion::slide(ctx, Id::unique("mode lens"), to, motion::LENS, true);
+            let pill = pill.translate(shell.min.to_vec2());
+            if t.liquid {
+                p.add(paint::clear(p, pill, round - 3.0, t));
+            } else {
+                paint::halo(p, pill, round - 3.0, t, 0.4);
+                paint::solid(p, pill, round - 3.0, t, 0.0);
+            }
         }
         for (m, name, b) in places {
             let on = shown == m;
             let resp = ui.interact(b, Id::unique(("mode", name)), Sense::click());
             resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, on, name));
             let hot = ui.ctx().animate_bool(resp.id, resp.hovered());
-            let fg = if on {
+            let fg = if on && t.liquid {
+                color(t.fg_primary)
+            } else if on {
                 paint::on_solid(t)
             } else {
                 style::mix(t.fg_secondary, t.fg_primary, hot)

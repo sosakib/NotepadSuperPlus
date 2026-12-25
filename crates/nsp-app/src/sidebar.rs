@@ -614,7 +614,7 @@ impl NspApp {
         let hover = ui.rect_contains_pointer(r);
         if on || hover || resp.has_focus() {
             let k = if on { 0.8 } else { 0.4 };
-            p.rect_filled(r, step::CONTROL, paint::lift(t, k));
+            paint::round(p, r, step::CONTROL, paint::lift(t, k));
         }
         let y = r.center().y;
         let mut x = r.left() + 6.0 + depth as f32 * 14.0;
@@ -797,7 +797,7 @@ impl NspApp {
                     let p = ui.painter();
                     if on || resp.hovered() || resp.has_focus() {
                         let k = if on { 0.7 } else { 0.4 };
-                        p.rect_filled(r, step::CONTROL, paint::lift(t, k));
+                        paint::round(p, r, step::CONTROL, paint::lift(t, k));
                     }
                     if on {
                         let bar = Rect::from_min_size(r.min + vec2(0.0, 7.0), vec2(3.0, 14.0));
@@ -956,7 +956,7 @@ impl NspApp {
                     );
                     let p = ui.painter();
                     if resp.hovered() || resp.has_focus() {
-                        p.rect_filled(r, step::CONTROL, paint::lift(t, 0.45));
+                        paint::round(p, r, step::CONTROL, paint::lift(t, 0.45));
                     }
                     let y = r.center().y;
                     if let Some(m) = m {
@@ -1030,7 +1030,7 @@ impl NspApp {
                             pos2(r.right() - 10.0 - n.size().x / 2.0 - 4.0, y),
                             n.size() + vec2(12.0, 3.0),
                         );
-                        p.rect_filled(pill, 8.0, paint::lift(t, 0.8));
+                        paint::round(p, pill, 8.0, paint::lift(t, 0.8));
                         p.galley(pill.center() - n.size() / 2.0, n, Color32::WHITE);
                         let x = r.left() + 42.0;
                         line_at(

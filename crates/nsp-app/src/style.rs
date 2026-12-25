@@ -29,6 +29,8 @@ pub mod step {
     pub const CHIP: f32 = 6.0;
     pub const CONTROL: f32 = 10.0;
     pub const CARD: f32 = 16.0;
+    /// The lens on the side menu.
+    pub const LENS: f32 = 19.0;
     pub const SHEET: f32 = 22.0;
 
     /// Heights: rows in lists and menus, controls, and large targets.

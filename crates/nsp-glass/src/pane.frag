@@ -1,11 +1,10 @@
 // A pane of glass. pane.wgsl holds the same for Direct3D and Metal: change both.
 uniform sampler2D u_sharp;
 uniform sampler2D u_soft;
-uniform vec4 u[8];
+uniform vec4 u[9];
 out vec4 color;
 
 #define RECT u[0]
-#define RADIUS u[1].x
 #define BEND u[1].y
 #define BAND u[1].z
 #define SPLIT u[1].w
@@ -23,20 +22,34 @@ out vec4 color;
 #define HEIGHT u[6].w
 #define TEXEL u[7].xy
 #define ONLY_SHADOW u[7].z
+#define CORNER u[8].xy
+#define POWER u[8].z
+#define PRISM u[8].w
 
 // OpenGL counts rows from the bottom.
 vec2 uv(vec2 p) { return vec2(p.x, HEIGHT - p.y) * TEXEL; }
 
+// The corners are parts of a superellipse (corner.rs), so that light runs round them without a
+// kink. This is where a point stands in its corner, and how the outline grows from there.
+vec3 around(vec2 e) {
+    float f = max(pow(pow(e.x, POWER) + pow(e.y, POWER), 1.0 / POWER), 1e-4);
+    return vec3(pow(e / f, vec2(POWER - 1.0)) / CORNER, f);
+}
+
 float outside(vec2 p, vec2 h) {
-    vec2 q = abs(p) - h + RADIUS;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - RADIUS;
+    vec2 q = abs(p) - h + CORNER;
+    if (q.x > 0.0 && q.y > 0.0) {
+        vec3 a = around(q / CORNER);
+        return (a.z - 1.0) / length(a.xy);
+    }
+    return max(q.x - CORNER.x, q.y - CORNER.y);
 }
 
 vec2 outward(vec2 p, vec2 h) {
-    vec2 q = abs(p) - h + RADIUS;
+    vec2 q = abs(p) - h + CORNER;
     vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-    if (q.x > 0.0 && q.y > 0.0) return normalize(q) * s;
-    return q.x > q.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
+    if (q.x > 0.0 && q.y > 0.0) return normalize(around(q / CORNER).xy) * s;
+    return q.x - CORNER.x > q.y - CORNER.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
 }
 
 vec4 seen(vec2 p, float soft) {
@@ -44,7 +57,15 @@ vec4 seen(vec2 p, float soft) {
     return mix(texture(u_sharp, at), texture(u_soft, at), soft);
 }
 
-vec4 lighten(vec4 c, float k) { return mix(c, vec4(1.0), clamp(k, 0.0, 1.0)); }
+vec4 lighten(vec4 c, vec3 light, float k) {
+    return mix(c, vec4(light, 1.0), clamp(k, 0.0, 1.0));
+}
+
+// White light on its way through a prism. The colours come round twice on the way round the pane.
+vec3 spectrum(vec2 p, vec2 h) {
+    float turn = atan(p.y / h.y, p.x / h.x);
+    return 0.70 + 0.30 * cos(turn * 2.0 + vec3(3.5, 1.4, 5.6));
+}
 
 float noise(vec2 p) {
     return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5;
@@ -90,10 +111,11 @@ void main() {
     float lit = 0.62 * pow(max(facing, 0.0), 2.0) + 0.26 * pow(max(-facing, 0.0), 3.0);
     float near = POINTER.z * exp(-dot(at - POINTER.xy, at - POINTER.xy) / pow(70.0 * UNIT, 2.0));
     float line = clamp(1.0 - abs(depth - 0.5 * UNIT) / (0.75 * UNIT), 0.0, 1.0);
-    c = lighten(c, SHINE * 0.05 * (0.5 - 0.5 * p.y / h.y));
-    c = lighten(c, SHINE * slope * slope * (0.05 + 0.20 * lit + 0.10 * near));
+    vec3 light = mix(vec3(1.0), spectrum(p, h), PRISM);
+    c = lighten(c, vec3(1.0), SHINE * 0.05 * (0.5 - 0.5 * p.y / h.y));
+    c = lighten(c, light, SHINE * slope * slope * (0.05 + 0.20 * lit + 0.10 * near + 0.22 * PRISM));
     c = mix(c, vec4(EDGE.rgb, 1.0), EDGE.a * line);
-    c = lighten(c, SHINE * line * (lit + 0.45 * near));
+    c = lighten(c, light, SHINE * line * (lit + 0.45 * near + 0.62 * PRISM));
     c.rgb += noise(gl_FragCoord.xy) / 255.0;
 
     color = mix(here, mix(below, c, cover), OPACITY);

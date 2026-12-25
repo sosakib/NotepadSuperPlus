@@ -9,6 +9,33 @@ and hand-curated before each release (see [docs/14_Git_Workflow.md](docs/14_Git_
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-26
+
+The interface got a new finish: corners without a kink, light that splits at the rim of the glass,
+and a side menu that follows your hand.
+
+### Added
+- **Six ways for the side menu to show where you are**: Liquid lens, Neon lens, Bounce, Neon wave,
+  Spotlight and Floating button. Choose in *Settings → Side menu*, where each can be tried.
+- **Names below the icons** of the side menu. They can be switched off, and a small window leaves
+  them out.
+- **Two themes of liquid glass**: Lagoon, deep teal with a mint glow, and Prism, black glass that
+  splits white light into its colours. That makes thirty themes.
+- Glass gets brighter below the pointer.
+
+### Changed
+- **Every corner bends gradually**, as on Apple's devices, instead of a circle glued to straight
+  lines. This goes for the glass, buttons, menus, dialogs, cards, tables and fields, on every system.
+- **Light splits into colours along the rim** of the glass in Liquid Glass, Liquid Glass Light, Tide,
+  Dusk, Lagoon and Prism.
+- **The marker slides**: on the tabs, on the switch between source, preview and split, in the
+  settings, and behind the rows of menus and of the command palette. It moves on a spring and can turn
+  around on its way.
+- The side menu is bright glass in light themes. It used to be dark.
+- *Match the system* now means Liquid Glass and Liquid Glass Light. It used to be Miami Sunset and
+  Daybreak, which are still there. A theme you picked yourself stays.
+- The app can take the pictures for its documentation by itself.
+
 ## [2.0.0] — 2026-12-24
 
 The app was written again from the ground up, in Rust and nothing else, and got a new look.
@@ -457,7 +484,8 @@ this and 1.0.0.
 - Master execution roadmap ([docs/ROADMAP.md](docs/ROADMAP.md)) covering Stages 0–15 (Windows-first to v1.0)
   plus the deferred macOS migration milestone.
 
-[Unreleased]: https://github.com/sosakib/NotepadSuperPlus/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/sosakib/NotepadSuperPlus/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/sosakib/NotepadSuperPlus/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.0.1...v1.5.0
 [1.0.1]: https://github.com/sosakib/NotepadSuperPlus/compare/v1.0.0...v1.0.1
