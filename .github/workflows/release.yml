@@ -1,9 +1,10 @@
 name: Release
 
-# Builds the packages for every system on a version tag and prepares a draft release for a
-# person to look at. The packages are not signed yet, see docs/GITHUB_RELEASE.md.
+# Builds the packages for every system and prepares a draft release for a person to look at.
+# Starts with the button "Run workflow" under Actions, or with a version tag. The packages are not signed yet, see docs/GITHUB_RELEASE.md.
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -11,19 +12,50 @@ permissions:
   contents: read
 
 jobs:
+  # Publishing a draft without a tag creates the tag, which starts this workflow again. The files
+  # people download by then must not change any more.
+  check:
+    name: Version and state
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.look.outputs.tag }}
+      published: ${{ steps.look.outputs.published }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "The app is $tag, not $GITHUB_REF_NAME"; exit 1; }
+          else
+            [ "$GITHUB_REF_NAME" = main ] || { echo "Releases are made from main"; exit 1; }
+          fi
+          # GitHub answers 404 for a draft here, and 200 once it is published.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          case "$code" in
+            200) published=true; echo "$tag is published. Its files stay as they are." ;;
+            404) published=false ;;
+            *) echo "GitHub answered $code"; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+
   package:
+    needs: check
+    if: needs.check.outputs.published == 'false'
     uses: ./.github/workflows/package.yml
 
   draft:
     name: Draft the release
-    needs: package
+    needs: [check, package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: The tag has to match the version of the app
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           pattern: package-*
@@ -33,7 +65,9 @@ jobs:
         run: cd dist && sha256sum * | tee SHA256SUMS.txt
       - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
-          name: Notepad Super Plus ${{ github.ref_name }}
+          tag_name: ${{ needs.check.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Notepad Super Plus ${{ needs.check.outputs.tag }}
           draft: true
           body_path: docs/RELEASE_NOTES.md
           files: dist/*
