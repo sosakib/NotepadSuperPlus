@@ -35,7 +35,7 @@ x11rb = "0.13.2"
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-registry = "0.6"
+windows-registry = "0.101"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
