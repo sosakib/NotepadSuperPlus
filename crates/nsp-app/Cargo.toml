@@ -29,7 +29,7 @@ winit = { version = "0.30.13", default-features = false }
 # Direct3D also works where there is no graphics driver, as in many virtual machines.
 [target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11"] }
-x11rb = "0.13.2"
+x11rb = "0.14.0"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu"] }
