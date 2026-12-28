@@ -20,5 +20,5 @@ tracing = "0.1.45"
 egui-wgpu = { version = "0.38.1", default-features = false }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dev-dependencies]
-pollster = "0.4.0"
+pollster = "1.0.3"
 wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "metal", "wgsl"] }
