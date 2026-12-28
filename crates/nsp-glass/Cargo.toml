@@ -21,4 +21,4 @@ egui-wgpu = { version = "0.38.1", default-features = false }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dev-dependencies]
 pollster = "0.4.0"
-wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "metal", "wgsl"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["dx12", "metal", "wgsl"] }
